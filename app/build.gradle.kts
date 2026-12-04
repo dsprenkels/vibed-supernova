@@ -87,3 +87,19 @@ dependencies {
     testImplementation("androidx.work:work-testing:2.10.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// Robolectric normally downloads the Android framework jar while the tests run, and that
+// download can fail on CI. Let Gradle fetch it (cached like any dependency) and run offline.
+// The "i7" suffix must match the Robolectric version above (see its DefaultSdkProvider).
+val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
+dependencies { robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars = tasks.register<Copy>("copyRobolectricJars") {
+    from(robolectricSdk)
+    into(robolectricJarDir)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+}

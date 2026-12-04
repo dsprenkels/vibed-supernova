@@ -10,6 +10,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.present }}
     steps:
       - uses: actions/checkout@v7
 
@@ -71,12 +73,62 @@ jobs:
           name: vibed-supernova
           path: supernova.apk
 
-      - name: Publish release v0.1.<build number> (main branch only)
-        if: github.ref == 'refs/heads/main' && steps.key.outputs.present == 'true'
+  # Start the exact APK we are about to publish on an emulator, so a build that crashes
+  # on startup never reaches Obtainium.
+  smoke-test:
+    needs: build
+    if: needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vibed-supernova
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, start and check that the app keeps running
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install -r supernova.apk
+            adb logcat -c
+            adb shell am start -W -n nl.as8.vibed.supernova/.MainActivity
+            sleep 15
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d > logcat.txt || true
+            if [ -s crash.txt ] || ! adb shell pidof nl.as8.vibed.supernova; then echo "::error::Supernova crashed or stopped on startup"; cat crash.txt; grep -E "AndroidRuntime|supernova" logcat.txt | tail -80; exit 1; fi
+            echo "Supernova is running."
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-test-logcat
+          path: "*.txt"
+
+  release:
+    needs: [build, smoke-test]
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vibed-supernova
+
+      - name: Publish release v0.1.<build number>
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           # One release per build, so update checkers like Obtainium see each new version.
           gh release create "v0.1.${{ github.run_number }}" supernova.apk \
             --title "Supernova 0.1.${{ github.run_number }}" \
-            --notes "Built from ${{ github.sha }}." --latest
+            --notes "Built from ${{ github.sha }}." --target "${{ github.sha }}" --latest
