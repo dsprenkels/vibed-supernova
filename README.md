@@ -40,7 +40,7 @@ The research behind this is thin for note reading specifically: there is no agre
 - **Level map**: 11 stages, with Sharps and flats, Key signatures, Chords and Chords in a key shown as coming later. A stage stays open once unlocked, even if you later get an earlier note wrong.
 - **Skip ahead**: tap a locked stage for a test of up to 16 notes from every stage before it. About one mistake in eight is allowed (2 of 16). Pass it and everything before counts as learned; notes you missed come back soon.
 - **Out of hearts**: the rest of the lesson is saved. Practice earns a heart back (or wait), then *Continue lesson* picks up where you stopped.
-- **Practice focus**: Practice and Speed can use treble only, bass only or both.
+- **Practice focus**: Practice and Speed use the notes you choose under "Practise › Choose": any single notes, or a preset (all, treble, bass, landmarks, ledger lines). Chosen notes you haven't met yet join once a lesson introduces them; if none are met yet, practice uses all notes.
 - **Speed round**: 60 seconds, with a personal record. It counts for the streak from 10 right answers.
 - **Daily reminder**: only on days you haven't practised. After 3 reminders in a row that you didn't react to (by opening the app), it stops, and the next time you open the app it asks whether to turn reminders back on. If Android's notification permission is refused, the reminder switches itself off.
 

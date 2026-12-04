@@ -17,7 +17,7 @@ object Codec {
         kv("rEnabled", s.reminder.enabled); kv("rHour", s.reminder.hour); kv("rMinute", s.reminder.minute)
         kv("rIgnored", s.reminder.ignoredInARow); kv("rPaused", s.reminder.pausedForIgnoring)
         kv("selectedStage", s.selectedStage)
-        kv("practiceClef", s.practiceClef?.code)
+        s.practiceNotes?.let { kv("practiceNotes", it.sorted().joinToString("|")) }
         kv("unlockedUpTo", s.unlockedUpTo); kv("sessionNo", s.sessionNo)
         s.resume?.let { r -> kv("resume", r.stageId + ";" + r.done + ";" + r.questions.joinToString("|") { it.id }) }
         for ((id, n) in s.stageLessons) kv("stage", "$id,$n")
@@ -75,7 +75,9 @@ object Codec {
                 }.getOrNull()
             },
             unlockedUpTo = int("unlockedUpTo", 0), sessionNo = int("sessionNo", int("lessonsDone", 0)),
-            practiceClef = single["practiceClef"]?.let { c -> Clef.entries.firstOrNull { it.code == c } },
+            practiceNotes = single["practiceNotes"]?.let { v -> v.split("|").filter { it.isNotEmpty() }.toSet() }
+                // Older versions saved only a clef.
+                ?: single["practiceClef"]?.let { c -> Clef.entries.firstOrNull { it.code == c } }?.let { PracticeNotes.clef(it) },
         )
     }
 }

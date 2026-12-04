@@ -125,9 +125,8 @@ object Planner {
         return LessonPlan(LessonKind.LESSON, stage.id, fresh, arrange(fill + review, repeats, rnd))
     }
 
-    /** [cards] in the chosen practice clef, or all of them if that leaves none. */
-    private fun inClef(s: GameState, cards: List<NoteCard>): List<NoteCard> =
-        s.practiceClef?.let { c -> cards.filter { it.clef == c }.ifEmpty { null } } ?: cards
+    /** [cards] among the chosen practice notes, or all of them if that leaves none. */
+    private fun inClef(s: GameState, cards: List<NoteCard>): List<NoteCard> = PracticeNotes.filter(s, cards)
 
     private fun planReview(s: GameState, now: Long, rnd: Random): LessonPlan {
         val pool = inClef(s, s.introducedCards.ifEmpty { Curriculum.stages.first().newNotes })

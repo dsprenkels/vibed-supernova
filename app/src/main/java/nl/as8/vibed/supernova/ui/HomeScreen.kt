@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import nl.as8.vibed.supernova.core.Clef
+import nl.as8.vibed.supernova.core.PracticeNotes
 import nl.as8.vibed.supernova.core.Curriculum
 import nl.as8.vibed.supernova.core.GameState
 import nl.as8.vibed.supernova.core.Levels
@@ -64,7 +64,7 @@ fun HomeScreen(
     onSpeed: () -> Unit,
     onSettings: () -> Unit,
     onTestOut: (Stage) -> Unit = {},
-    onPracticeClef: (Clef?) -> Unit = {},
+    onPracticeNotes: () -> Unit = {},
 ) {
     // The stage in the panel: may be a locked one you tapped to skip ahead to.
     val current = Progress.selected(s)
@@ -92,7 +92,7 @@ fun HomeScreen(
             if (Progress.canTestOut(s, current)) {
                 TestOutPanel(current, onTestOut = { onTestOut(current) }, onBack = { onSelect(Progress.current(s)) })
             } else {
-                StagePanel(current, s, hearts, now, onStart = { onStart(current) }, onReview = onReview, onSpeed = onSpeed, onPracticeClef = onPracticeClef)
+                StagePanel(current, s, hearts, now, onStart = { onStart(current) }, onReview = onReview, onSpeed = onSpeed, onPracticeNotes = onPracticeNotes)
             }
         }
     }
@@ -282,7 +282,7 @@ private fun TestOutPanel(stage: Stage, onTestOut: () -> Unit, onBack: () -> Unit
 }
 
 @Composable
-private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onStart: () -> Unit, onReview: () -> Unit, onSpeed: () -> Unit, onPracticeClef: (Clef?) -> Unit) {
+private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onStart: () -> Unit, onReview: () -> Unit, onSpeed: () -> Unit, onPracticeNotes: () -> Unit) {
     val frac = Progress.fraction(s, stage)
     Column(
         Modifier.fillMaxWidth()
@@ -316,7 +316,7 @@ private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onSta
         // Practice and speed rounds use notes you have met, so they open after the first lesson.
         val started = s.memory.isNotEmpty()
         if (started) {
-            ClefPicker(s.practiceClef, onPracticeClef)
+            NotesButton(PracticeNotes.summary(s), onPracticeNotes)
             Spacer(Modifier.height(8.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -326,25 +326,21 @@ private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onSta
     }
 }
 
-/** Which clef Practice and Speed use. */
+/** Which notes Practice and Speed use; opens the note picker. */
 @Composable
-private fun ClefPicker(value: Clef?, onPick: (Clef?) -> Unit) {
+private fun NotesButton(summary: String, onClick: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("PRACTISE", color = Nova.textDim, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.sp)
         Spacer(Modifier.width(10.dp))
         Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Nova.panelLo).padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Nova.panelLo)
+                .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            for ((v, label) in listOf(null to "Both", Clef.TREBLE to "Treble", Clef.BASS to "Bass")) {
-                val on = v == value
-                Box(
-                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                        .background(if (on) Nova.violet else Color.Transparent)
-                        .clickable { onPick(v) }.padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(label, color = if (on) Color.White else Nova.textDim, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
-            }
+            GameIcon(Icon.NOTE, size = 16.dp, tint = Nova.violet)
+            Spacer(Modifier.width(8.dp))
+            Text(summary, color = Nova.text, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text("Choose ›", color = Nova.violet, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
         }
     }
 }

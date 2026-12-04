@@ -71,8 +71,11 @@ data class GameState(
     val keySound: Boolean = true,
     val reminder: ReminderState = ReminderState(),
     val selectedStage: String? = null,
-    /** Practice and speed rounds only use this clef; null = both. */
-    val practiceClef: Clef? = null,
+    /**
+     * Notes (card ids) that Practice and Speed use; null = all notes. May hold notes you
+     * haven't met yet: those join once you meet them. See [PracticeNotes].
+     */
+    val practiceNotes: Set<String>? = null,
     /** A lesson that stopped because you ran out of hearts, to pick up where you left off. */
     val resume: ResumeLesson? = null,
     /** Highest stage index ever unlocked. Unlocking is permanent: a later mistake doesn't lock a stage again. */

@@ -64,14 +64,43 @@ class TestOutTest {
 
     @Test fun practiceCanFocusOnOneClef() {
         val mem = Curriculum.notesUpTo("bass").associate { it.id to NoteMemory(box = 2) }
-        val s = GameState(memory = mem, practiceClef = Clef.BASS)
+        val s = GameState(memory = mem, practiceNotes = PracticeNotes.clef(Clef.BASS))
         for (kind in listOf(LessonKind.REVIEW, LessonKind.SPEED)) {
             val plan = Planner.plan(s, kind, null, now, Random(4))
             assertTrue(plan.questions.all { it.clef == Clef.BASS })
         }
-        val both = Planner.plan(s.copy(practiceClef = null), LessonKind.REVIEW, null, now, Random(4))
+        val both = Planner.plan(s.copy(practiceNotes = null), LessonKind.REVIEW, null, now, Random(4))
         assertTrue(both.questions.any { it.clef == Clef.TREBLE })
         assertEquals(s, Codec.decode(Codec.encode(s)))
+    }
+
+    @Test fun practiceUsesChosenNotes() {
+        val mem = Curriculum.notesUpTo("bass").associate { it.id to NoteMemory(box = 2) }
+        val pick = setOf("T:G4", "B:F3", "T:C5")
+        val s = GameState(memory = mem, practiceNotes = pick)
+        for (kind in listOf(LessonKind.REVIEW, LessonKind.SPEED)) {
+            val plan = Planner.plan(s, kind, null, now, Random(7))
+            assertTrue(plan.questions.isNotEmpty())
+            assertTrue(plan.questions.all { it.id in pick })
+        }
+        assertEquals("3 notes", PracticeNotes.summary(s))
+        assertEquals(s, Codec.decode(Codec.encode(s)))
+        // Only notes not met yet: fall back to everything met, never an empty round.
+        val unmet = s.copy(practiceNotes = setOf("T:C6"))
+        assertTrue(Planner.plan(unmet, LessonKind.REVIEW, null, now, Random(7)).questions.isNotEmpty())
+    }
+
+    @Test fun practicePresetsAndToggling() {
+        assertEquals(null, PracticeNotes.of(PracticeNotes.Preset.ALL))
+        val off = PracticeNotes.toggle(null, NoteCard.treble("G4"))!!
+        assertFalse("T:G4" in off)
+        assertEquals(Curriculum.allNotes.size - 1, off.size)
+        assertEquals(null, PracticeNotes.toggle(off, NoteCard.treble("G4")))
+        assertEquals(PracticeNotes.Preset.TREBLE, PracticeNotes.presetOf(PracticeNotes.clef(Clef.TREBLE)))
+        assertTrue(PracticeNotes.of(PracticeNotes.Preset.LEDGER)!!.map { NoteCard.parse(it) }.all { it.ledgerLines.isNotEmpty() })
+        assertTrue("T:C4" in PracticeNotes.of(PracticeNotes.Preset.LANDMARKS)!!)
+        // Old saves stored only a clef.
+        assertEquals(PracticeNotes.clef(Clef.BASS), Codec.decode("practiceClef=B\n").practiceNotes)
     }
 
     @Test fun outOfHeartsCanBeResumed() {

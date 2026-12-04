@@ -151,8 +151,17 @@ class ScreenshotTest {
 
     @Test fun resumeLesson() = shoot("18-home-continue-lesson") {
         val st = Curriculum.stages[3]
-        HomeScreen(progressed.copy(practiceClef = nl.as8.vibed.supernova.core.Clef.BASS,
+        HomeScreen(progressed.copy(practiceNotes = setOf("T:G4", "B:F3", "T:C4", "B:C4", "T:A4"),
             resume = nl.as8.vibed.supernova.core.ResumeLesson(st.id, st.newNotes.take(7), 13)), now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun notePicker() = shoot("24-practice-notes") {
+        nl.as8.vibed.supernova.ui.NotePickerScreen(progressed.copy(practiceNotes = setOf("T:G4", "B:F3", "T:C4", "B:C4", "T:A4", "T:C6")), {}, {})
+    }
+
+    @Test fun notePickerPreset() = shoot("25-practice-notes-ledger") {
+        nl.as8.vibed.supernova.ui.NotePickerScreen(progressed.copy(practiceNotes = nl.as8.vibed.supernova.core.PracticeNotes.of(
+            nl.as8.vibed.supernova.core.PracticeNotes.Preset.LEDGER)), {}, {})
     }
 
     @Test fun skipAheadPassed() = shoot("19-result-skip-passed") {

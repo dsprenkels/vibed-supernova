@@ -33,6 +33,7 @@ import nl.as8.vibed.supernova.core.Scoring
 import nl.as8.vibed.supernova.core.Stage
 import nl.as8.vibed.supernova.ui.HomeScreen
 import nl.as8.vibed.supernova.ui.LessonScreen
+import nl.as8.vibed.supernova.ui.NotePickerScreen
 import nl.as8.vibed.supernova.ui.ReEnableReminderDialog
 import nl.as8.vibed.supernova.ui.ResultInfo
 import nl.as8.vibed.supernova.ui.ResultScreen
@@ -43,6 +44,7 @@ import java.time.LocalDate
 sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
+    data object Notes : Screen
     data class Lesson(val plan: LessonPlan, val hearts: Int) : Screen
     data class Result(val info: ResultInfo) : Screen
 }
@@ -160,7 +162,7 @@ class MainActivity : ComponentActivity() {
                     onReview = { start(LessonKind.REVIEW) },
                     onSpeed = { start(LessonKind.SPEED) },
                     onTestOut = { start(LessonKind.TEST_OUT, it) },
-                    onPracticeClef = { save(state.copy(practiceClef = it)) },
+                    onPracticeNotes = { screen = Screen.Notes },
                     onSettings = { screen = Screen.Settings },
                 )
                 if (Reminders.shouldAskToReEnable(state.reminder)) {
@@ -183,6 +185,10 @@ class MainActivity : ComponentActivity() {
                         }, state.reminder.hour, state.reminder.minute, true).show()
                     },
                 )
+            }
+            Screen.Notes -> {
+                BackHandler { screen = Screen.Home }
+                NotePickerScreen(state, onBack = { screen = Screen.Home }, onChange = { save(state.copy(practiceNotes = it)) })
             }
             is Screen.Lesson -> LessonScreen(
                 sc.plan, state, sc.hearts, clock = ::now,
