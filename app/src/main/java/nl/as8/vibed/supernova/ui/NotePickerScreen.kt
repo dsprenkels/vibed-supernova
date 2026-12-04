@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.font.FontWeight
@@ -112,16 +113,18 @@ private fun PresetChip(label: String, on: Boolean, modifier: Modifier, onClick: 
 @Composable
 private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
+    // Solid colours, so the hole in the whole note matches the tile.
+    val bg = if (on) Nova.paper else lerp(Nova.paper, Nova.panel, 0.55f)
     Column(
         modifier.clip(shape)
-            .background(if (on) Nova.paper else Nova.paper.copy(alpha = 0.4f))
+            .background(bg)
             .border(3.dp, if (on) Nova.violet else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .padding(top = 4.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.alpha(if (met) 1f else 0.4f)) {
-            Canvas(Modifier.width(76.dp).height(92.dp)) { drawMiniStaff(card, if (on) Nova.ink else Nova.ink.copy(alpha = 0.55f)) }
+            Canvas(Modifier.width(76.dp).height(92.dp)) { drawMiniStaff(card, if (on) Nova.ink else lerp(Nova.ink, bg, 0.3f), bg) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (on) {
@@ -135,7 +138,7 @@ private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifi
 }
 
 /** A five-line staff with its clef and one whole note, fitted to positions -7..15 (three ledger lines each way). */
-private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color) {
+private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) {
     val sp = minOf(size.height / 12.5f, size.width / 8f)
     val bottomY = size.height / 2f + 2 * sp // position 4, the middle of -7..15, sits in the centre
     val y = { pos: Int -> bottomY - pos * sp / 2f }
@@ -153,6 +156,6 @@ private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color) {
     val h = sp * 1.08f
     drawOval(color, Offset(x - w / 2, ny - h / 2), Size(w, h))
     rotate(-35f, pivot = Offset(x, ny)) {
-        drawOval(Nova.paper, Offset(x - sp * 0.42f, ny - sp * 0.27f), Size(sp * 0.84f, sp * 0.54f))
+        drawOval(paper, Offset(x - sp * 0.42f, ny - sp * 0.27f), Size(sp * 0.84f, sp * 0.54f))
     }
 }
