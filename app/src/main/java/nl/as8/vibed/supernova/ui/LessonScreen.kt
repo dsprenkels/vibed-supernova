@@ -56,9 +56,11 @@ const val SPEED_SECONDS = 60
 
 /** The white keys the piano shows for a lesson: every note in it, plus a little room. */
 fun keyboardRange(cards: List<NoteCard>): Pair<Pitch, Pitch> {
-    var lo = cards.minOf { it.pitch.diatonic } - 1
-    var hi = cards.maxOf { it.pitch.diatonic } + 1
-    while (hi - lo + 1 < 10) { lo--; if (hi - lo + 1 < 10) hi++ }
+    // Whole octaves, C to C, so the ends of the keyboard don't give the lowest or highest
+    // answer away, and the keys sit where they always do.
+    val lo = Math.floorDiv(cards.minOf { it.pitch.diatonic } - 1, 7) * 7
+    var hi = (Math.floorDiv(cards.maxOf { it.pitch.diatonic } + 1, 7) + 1) * 7
+    if (hi - lo < 14) hi = lo + 14
     return Pitch(lo) to Pitch(hi)
 }
 
@@ -185,7 +187,7 @@ fun LessonView(
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // Top bar: close, progress (or time), hearts (or score).
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     GameIcon(Icon.CLOSE, size = 22.dp)
                 }
                 Spacer(Modifier.width(6.dp))
@@ -313,6 +315,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
                 range.first, range.second,
                 Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 6.dp),
                 labels = true, marks = mapOf(card.pitch.midi to KeyMark.right), onKey = onKeySound,
+                centerOn = card.pitch,
             )
             Spacer(Modifier.height(12.dp))
             ChunkyButton("Got it", onNext, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep)

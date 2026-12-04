@@ -28,7 +28,7 @@ object Reminders {
     fun reEnable(r: ReminderState) = r.copy(enabled = true, pausedForIgnoring = false, ignoredInARow = 0)
     fun keepOff(r: ReminderState) = r.copy(enabled = false, pausedForIgnoring = false, ignoredInARow = 0)
 
-    /** Milliseconds from [nowMinuteOfDay] (minutes since midnight) until the next reminder time. */
+    /** Minutes from [nowMinuteOfDay] (minutes since midnight) until the next reminder time. */
     fun minutesUntil(r: ReminderState, nowMinuteOfDay: Int): Int {
         val target = r.hour * 60 + r.minute
         val d = target - nowMinuteOfDay

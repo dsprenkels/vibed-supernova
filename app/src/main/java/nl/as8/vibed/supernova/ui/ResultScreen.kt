@@ -114,7 +114,8 @@ fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit, 
                 val sub = when {
                     r.outOfHearts -> "Your lesson is saved. Practice earns a heart back (one also refills every 30 minutes), then you continue where you stopped."
                     r.kind == LessonKind.TEST_OUT && r.testPassed -> "${r.testStage} is open. Everything before it counts as learned."
-                    r.kind == LessonKind.TEST_OUT -> "More than ${nl.as8.vibed.supernova.core.Planner.TEST_OUT_MISTAKES} mistakes. Try again any time, or keep going step by step."
+                    r.kind == LessonKind.TEST_OUT -> "Too many mistakes for this one. Try again any time, or keep going step by step."
+                    r.stageCompleted == "Supernova" -> "You can read every note on the grand staff. Keep it fresh with practice and speed rounds."
                     r.stageCompleted != null -> "You unlocked the next stop after ${r.stageCompleted}."
                     r.kind == LessonKind.SPEED -> "${r.speedScore} notes in $SPEED_SECONDS seconds. Best: ${r.speedBest}."
                     r.levelUp -> "Level up! You're now level ${r.level}."

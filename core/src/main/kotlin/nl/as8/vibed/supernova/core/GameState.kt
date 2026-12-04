@@ -75,6 +75,10 @@ data class GameState(
     val practiceClef: Clef? = null,
     /** A lesson that stopped because you ran out of hearts, to pick up where you left off. */
     val resume: ResumeLesson? = null,
+    /** Highest stage index ever unlocked. Unlocking is permanent: a later mistake doesn't lock a stage again. */
+    val unlockedUpTo: Int = 0,
+    /** Counts every recorded lesson, finished or not, so each one can move a note's box once. */
+    val sessionNo: Int = 0,
 ) {
     fun mem(card: NoteCard) = memory[card.id] ?: NoteMemory()
     fun introduced(card: NoteCard) = memory.containsKey(card.id)
@@ -86,7 +90,8 @@ data class GameState(
 
     fun heartsNow(now: Long): Int =
         if (hearts >= MAX_HEARTS) MAX_HEARTS
-        else minOf(MAX_HEARTS, hearts + ((now - heartsAt) / HEART_REFILL_MS).toInt())
+        // Clamp: a clock set backwards must not take hearts away.
+        else minOf(MAX_HEARTS, maxOf(0, hearts) + (maxOf(0L, now - heartsAt) / HEART_REFILL_MS).toInt())
 
     /** When the next heart comes back, or null when full. */
     fun nextHeartAt(now: Long): Long? {
@@ -142,7 +147,14 @@ object Progress {
     fun stageIndexUnlocked(s: GameState, index: Int): Boolean {
         val stage = Curriculum.stages[index]
         if (stage.kind != StageKind.NOTES) return false
-        return index == 0 || isComplete(s, Curriculum.stages[index - 1])
+        return index == 0 || index <= s.unlockedUpTo || isComplete(s, Curriculum.stages[index - 1])
+    }
+
+    /** Records every stage that is open now, so it stays open. */
+    fun withUnlocks(s: GameState): GameState {
+        var hi = s.unlockedUpTo
+        for (i in Curriculum.stages.indices) if (i > hi && stageIndexUnlocked(s, i)) hi = i
+        return if (hi == s.unlockedUpTo) s else s.copy(unlockedUpTo = hi)
     }
 
     fun isUnlocked(s: GameState, stage: Stage) = stageIndexUnlocked(s, Curriculum.indexOf(stage.id))

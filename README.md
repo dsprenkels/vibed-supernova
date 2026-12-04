@@ -22,10 +22,10 @@ The method uses well-established learning principles. Here is where each one sho
 | **Landmark reading** | Stage 1 teaches the clef notes (treble G, bass F, middle C), then the Cs. Every other note is introduced, and explained after a mistake, as "one step up from Treble G" or "a skip down from Bass F". You learn to read by distance from a landmark, not by counting lines. |
 | **Retrieval practice** | Every question makes you recall the key yourself. Intro cards are the only place a note is shown with its answer. |
 | **Spacing** | Each note has a spaced-repetition box (Leitner). A box moves up at most once per lesson, and higher boxes come back after 1, 3, 7, 16 and 35 days. Due notes are mixed into lessons and Practice. |
-| **Interleaving** | From stage 2 on, about a third of each lesson is earlier notes. Mix stages ("Grand staff mix", "Supernova") mix both clefs. |
+| **Interleaving** | The first lesson starts with three notes, and from stage 2 on about a third of each lesson is earlier notes. The order is random (with few notes, the same one can come twice in a row), so you can't answer by pattern. Mix stages ("Grand staff mix", "Supernova") mix both clefs. |
 | **Immediate, informative feedback** | A wrong answer shows the right key in green, your key in red, a faint red note where your key would be on the staff, the note's name, and the landmark hint. The note then comes back 3 and 9 questions later. |
 | **Mastery-based progression** | A note counts as learned when you get it right on the first try, and quickly, in two separate lessons. A stage is done (1 star) when all its notes are learned. Stars 2 and 3 need boxes 4 and 5. The next stage unlocks after 1 star. |
-| **Desirable difficulty (≈ 80–90%)** | The number of new notes per lesson depends on your recent first-try accuracy: 2 above 90%, 1 above 80%, none below. |
+| **Desirable difficulty (≈ 80–90%)** | The number of new notes per lesson depends on your recent first-try accuracy: 2 above 90%, 1 above 80%, none below. While a note from the last lesson is still brand new, it is one fewer. |
 | **Fluency, not just accuracy** | A right answer only moves a note's box up if it was fast enough (4 s for new notes, 3 s, then 2 s), so reading becomes automatic. Speed rounds train this directly. |
 | **Fading scaffolds** | In "Fade out" mode, letters on the keys and small landmark tags on the staff show for a note only until it is learned. |
 
@@ -37,9 +37,14 @@ The research behind this is thin for note reading specifically: there is no agre
 - **Daily goal**: 10, 30 or 50 XP.
 - **Streak**: days in a row with at least one finished lesson.
 - **Hearts**: 5. A mistake in a lesson costs one, at 0 the lesson ends. One heart comes back every 30 minutes, or finish a Practice round.
-- **Level map**: 11 stages, with Sharps and flats, Key signatures, Chords and Chords in a key shown as coming later.
-- **Speed round**: 60 seconds, with a personal record.
-- **Daily reminder**: only on days you haven't practised. After 3 reminders in a row that you didn't react to (by opening the app), it stops, and the next time you open the app it asks whether to turn reminders back on.
+- **Level map**: 11 stages, with Sharps and flats, Key signatures, Chords and Chords in a key shown as coming later. A stage stays open once unlocked, even if you later get an earlier note wrong.
+- **Skip ahead**: tap a locked stage for a test of up to 16 notes from every stage before it. About one mistake in eight is allowed (2 of 16). Pass it and everything before counts as learned; notes you missed come back soon.
+- **Out of hearts**: the rest of the lesson is saved. Practice earns a heart back (or wait), then *Continue lesson* picks up where you stopped.
+- **Practice focus**: Practice and Speed can use treble only, bass only or both.
+- **Speed round**: 60 seconds, with a personal record. It counts for the streak from 10 right answers.
+- **Daily reminder**: only on days you haven't practised. After 3 reminders in a row that you didn't react to (by opening the app), it stops, and the next time you open the app it asks whether to turn reminders back on. If Android's notification permission is refused, the reminder switches itself off.
+
+The piano shows whole octaves (C to C) around the lesson's notes, with keys at least 40 dp wide; wider ranges scroll, and each clef has its own home position. Black keys aren't answers yet, so a tap on one counts for the white key underneath. The app is portrait-only.
 
 ## Where to change things
 

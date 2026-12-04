@@ -11,7 +11,7 @@ enum class LessonKind {
     SPEED,
     /**
      * Skip ahead: a short test on everything before a locked stage. Pass it (at most
-     * [Planner.TEST_OUT_MISTAKES] mistakes) and that stage opens. Costs no hearts.
+     * about one mistake in eight, see [Planner.testOutMistakes]) and that stage opens. Costs no hearts.
      */
     TEST_OUT,
 }
@@ -33,14 +33,17 @@ object Planner {
     /** Times each new note is asked in its first lesson, spread over the lesson. */
     const val NEW_NOTE_REPEATS = 3
     const val TEST_OUT_SIZE = 16
-    /** Mistakes allowed in a test-out; one more ends it. */
-    const val TEST_OUT_MISTAKES = 2
+
+    /** Mistakes allowed in a test-out of [questions] notes (about 1 in 8); one more ends it. */
+    fun testOutMistakes(questions: Int) = questions / 8
 
     /**
      * How many new notes to add. This keeps first-try accuracy near 80–90%:
      * add more when it is easy, none while you are still struggling.
      */
     fun newNoteCount(s: GameState, active: List<NoteCard>): Int {
+        // The very first lesson starts with three notes, so it isn't a two-note guessing game.
+        if (s.memory.isEmpty()) return 3
         if (active.isEmpty()) return 2
         val acc = s.recentAccuracy
         val stillNew = active.any { s.mem(it).box == 0 }
@@ -166,13 +169,17 @@ object Planner {
      */
     fun arrange(fill: List<NoteCard>, repeats: List<NoteCard>, rnd: Random): List<NoteCard> {
         val left = (fill + repeats).groupingBy { it }.eachCount().toMutableMap()
+        // With very few different notes, strict "never the same twice" turns into a predictable
+        // pattern (A B A B ...). Then allow a repeat now and then.
+        val repeatChance = if (left.size <= 3) 0.3 else 0.0
         val out = ArrayList<NoteCard>(fill.size + repeats.size)
         var remaining = fill.size + repeats.size
         while (remaining > 0) {
             val last = out.lastOrNull()
             // A card that fills more than half of what is left must go now, or it ends up doubled.
-            val forced = left.entries.firstOrNull { it.value * 2 > remaining && it.key != last }?.key
-            val options = left.filter { it.value > 0 && it.key != last }.ifEmpty { left.filter { it.value > 0 } }
+            val allowRepeat = rnd.nextDouble() < repeatChance
+            val forced = if (allowRepeat) null else left.entries.firstOrNull { it.value * 2 > remaining && it.key != last }?.key
+            val options = left.filter { it.value > 0 && (allowRepeat || it.key != last) }.ifEmpty { left.filter { it.value > 0 } }
             val pick = forced ?: run {
                 var r = rnd.nextInt(options.values.sum())
                 options.entries.first { e -> (r < e.value).also { r -= e.value } }.key
@@ -205,10 +212,11 @@ class LessonSession(val plan: LessonPlan, startHearts: Int) {
     val current: NoteCard? get() = if (outOfHearts || failed) null else queue.firstOrNull()
     val outOfHearts: Boolean get() = plan.kind == LessonKind.LESSON && hearts <= 0
     /** A test-out with too many mistakes. */
-    val failed: Boolean get() = plan.kind == LessonKind.TEST_OUT && mistakes > Planner.TEST_OUT_MISTAKES
+    val allowedMistakes: Int get() = Planner.testOutMistakes(plan.questions.size)
+    val failed: Boolean get() = plan.kind == LessonKind.TEST_OUT && mistakes > allowedMistakes
     val passed: Boolean get() = plan.kind == LessonKind.TEST_OUT && finished && !failed
     /** Mistakes you can still make in a test-out. */
-    val mistakesLeft: Int get() = (Planner.TEST_OUT_MISTAKES + 1 - mistakes).coerceAtLeast(0)
+    val mistakesLeft: Int get() = (allowedMistakes + 1 - mistakes).coerceAtLeast(0)
     val finished: Boolean get() = current == null
     val total: Int get() = answers.size + queue.size
     /** The questions not asked yet (including the current one). */
@@ -242,7 +250,7 @@ class LessonSession(val plan: LessonPlan, startHearts: Int) {
         }
         if (plan.kind != LessonKind.SPEED && finished && !outOfHearts && !failed) {
             xp += when (plan.kind) { LessonKind.LESSON -> 10; LessonKind.TEST_OUT -> 20; else -> 5 }
-            if (missed.isEmpty()) xp += 5
+            if (missed.isEmpty() && plan.doneBefore == 0) xp += 5
         }
         return xp
     }
@@ -267,6 +275,9 @@ data class LessonOutcome(
     val stageCompleted: Boolean,
 )
 
+/** Correct answers a speed round needs before it counts for the streak. */
+const val SPEED_MIN_FOR_STREAK = 10
+
 object Scoring {
     /**
      * After a passed test-out every note before [target] counts as learned, and mix stages
@@ -290,7 +301,8 @@ object Scoring {
 
     /** Records the answers of a finished (or abandoned) lesson into the state. */
     fun finish(s0: GameState, session: LessonSession, now: Long, today: Long): LessonOutcome {
-        val lessonNo = s0.lessonsDone + 1
+        val lessonNo = s0.sessionNo + 1
+        val lessonsDone = s0.lessonsDone + 1
         val stage = session.plan.stageId?.let { Curriculum.stage(it) }
         val completedBefore = stage?.let { Progress.isComplete(s0, it) } ?: false
         val mem = s0.memory.toMutableMap()
@@ -331,7 +343,9 @@ object Scoring {
             recent = (s0.recent + firstTries).takeLast(GameState.RECENT_WINDOW),
         )
         var streakExtended = false
-        if (completed || session.plan.kind == LessonKind.SPEED) {
+        // A speed round counts as practice for the streak once it has some real answers in it.
+        val speedCounts = session.plan.kind == LessonKind.SPEED && session.answers.count { it.correct } >= SPEED_MIN_FOR_STREAK
+        if (completed || speedCounts) {
             val streak = when (s0.lastPracticeDay) {
                 today -> s0.streak
                 today - 1 -> s0.streak + 1
@@ -342,7 +356,7 @@ object Scoring {
                 streak = streak,
                 bestStreak = maxOf(s0.bestStreak, streak),
                 lastPracticeDay = today,
-                lessonsDone = lessonNo,
+                lessonsDone = lessonsDone,
                 stageLessons = if (stage != null) s0.stageLessons + (stage.id to (s0.stageLessons[stage.id] ?: 0) + 1) else s0.stageLessons,
                 reminder = Reminders.onPractised(s0.reminder),
             )
@@ -359,10 +373,13 @@ object Scoring {
                 // Keep the rest of the lesson for when a heart is back.
                 session.outOfHearts -> s.copy(resume = ResumeLesson(stage.id, session.remaining, session.plan.doneBefore + session.done))
                 completed -> s.copy(resume = null)
-                // Left halfway on purpose: keep any earlier unfinished lesson as it was.
+                // Left a resumed lesson halfway: keep only what is still to come.
+                session.plan.doneBefore > 0 -> s.copy(resume = ResumeLesson(stage.id, session.remaining, session.plan.doneBefore + session.done))
+                // Left a new lesson halfway on purpose: keep any earlier unfinished lesson as it was.
                 else -> s
             }
         }
+        s = Progress.withUnlocks(s.copy(sessionNo = lessonNo))
         val speedScore = if (session.plan.kind == LessonKind.SPEED) session.answers.count { it.correct } else 0
         val newBest = session.plan.kind == LessonKind.SPEED && speedScore > s0.speedBest
         if (newBest) s = s.copy(speedBest = speedScore)

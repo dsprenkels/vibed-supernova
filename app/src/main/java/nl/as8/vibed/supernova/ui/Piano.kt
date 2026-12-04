@@ -81,7 +81,7 @@ fun Piano(
     labels: Boolean = false,
     marks: Map<Int, Color> = emptyMap(),
     enabled: Boolean = true,
-    minKeyWidth: androidx.compose.ui.unit.Dp = 44.dp,
+    minKeyWidth: androidx.compose.ui.unit.Dp = 40.dp,
     /** Tappable black keys. Off while every answer is a white key. */
     blackKeys: Boolean = false,
     /** When the keyboard scrolls, keep this key in the middle (changes only per clef, so it gives nothing away). */
