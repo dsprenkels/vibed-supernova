@@ -21,12 +21,12 @@ class KeySound {
     private val playing = ArrayDeque<AudioTrack>()
 
     fun play(midi: Int) {
-        worker.execute { runCatching { start(midi) } }
+        worker.execute { quietly { start(midi) } }
     }
 
     private fun start(midi: Int) {
         val pcm = cache.getOrPut(midi) { synth(midi) }
-        while (playing.size >= 3) playing.removeFirst().runCatching { stop(); release() }
+        while (playing.size >= 3) playing.removeFirst().let { t -> quietly { t.stop(); t.release() } }
         playing.addLast(AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
@@ -37,7 +37,7 @@ class KeySound {
     }
 
     fun release() {
-        worker.execute { while (playing.isNotEmpty()) playing.removeFirst().runCatching { release() } }
+        worker.execute { while (playing.isNotEmpty()) playing.removeFirst().let { t -> quietly { t.release() } } }
         worker.shutdown()
     }
 
@@ -59,4 +59,9 @@ class KeySound {
         }
         return out
     }
+}
+
+/** Runs [f] and ignores any error: a missing click sound must never crash a lesson. */
+private inline fun quietly(f: () -> Unit) {
+    try { f() } catch (_: Exception) { }
 }

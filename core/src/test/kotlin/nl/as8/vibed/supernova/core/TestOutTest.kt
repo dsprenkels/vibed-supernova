@@ -83,7 +83,7 @@ class TestOutTest {
         val left = session.remaining
         var s = Scoring.finish(s0, session, now, today).state
         assertEquals(left, s.resume!!.questions)
-        assertEquals(session.done, s.resume!!.done)
+        assertEquals(session.done, s.resume?.done)
         assertEquals(s, Codec.decode(Codec.encode(s)))
         // A practice round doesn't clear it.
         s = Scoring.finish(s, LessonSession(Planner.plan(s, LessonKind.REVIEW, null, now), 5).also { r ->

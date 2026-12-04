@@ -34,7 +34,7 @@ object Codec {
             if (i <= 0) continue
             val k = line.substring(0, i)
             val v = line.substring(i + 1)
-            runCatching {
+            try {
                 when (k) {
                     "stage" -> v.split(",").let { stages[it[0]] = it[1].toInt() }
                     "note" -> v.split(",").let {
@@ -43,6 +43,8 @@ object Codec {
                     }
                     else -> single[k] = v
                 }
+            } catch (_: RuntimeException) {
+                // A broken line is skipped; the rest still loads.
             }
         }
         val d = GameState()

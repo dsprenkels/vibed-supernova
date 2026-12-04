@@ -219,7 +219,7 @@ fun LessonView(
                     color = when { ok -> Nova.teal; answer != null && isSpeed -> Nova.red; else -> Nova.text },
                     fontWeight = FontWeight.Black, fontSize = 22.sp,
                 )
-                if (ok && answer!!.ms <= 2500 && !isSpeed) {
+                if (ok && answer.ms <= 2500 && !isSpeed) {
                     Spacer(Modifier.width(8.dp))
                     StatPill(Icon.BOLT, "fast", Nova.gold)
                 }
