@@ -1,8 +1,8 @@
 import java.util.Properties
 
 plugins {
-    // AGP 9 compiles Kotlin itself (built-in Kotlin), so no kotlin-android plugin.
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     // Screenshots of the screens, made on GitHub (./gradlew recordRoborazziDebug).
     id("io.github.takahirom.roborazzi")
@@ -59,6 +59,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
@@ -79,8 +80,8 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("androidx.work:work-testing:2.10.0")

@@ -43,7 +43,7 @@ object Codec {
                     }
                     else -> single[k] = v
                 }
-            } catch (_: RuntimeException) {
+            } catch (ignored: RuntimeException) {
                 // A broken line is skipped; the rest still loads.
             }
         }

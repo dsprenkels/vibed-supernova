@@ -63,5 +63,5 @@ class KeySound {
 
 /** Runs [f] and ignores any error: a missing click sound must never crash a lesson. */
 private inline fun quietly(f: () -> Unit) {
-    try { f() } catch (_: Exception) { }
+    try { f() } catch (ignored: Exception) { }
 }

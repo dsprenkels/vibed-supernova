@@ -7,10 +7,11 @@ pluginManagement {
     // Versions live here (not in the root build file) so building only :core
     // doesn't need to download the Android plugin.
     plugins {
-        id("com.android.application") version "9.5.3"
-        id("org.jetbrains.kotlin.jvm") version "2.5.0"
-        id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
-        id("io.github.takahirom.roborazzi") version "1.81.0"
+        id("com.android.application") version "8.7.3"
+        id("org.jetbrains.kotlin.android") version "2.0.21"
+        id("org.jetbrains.kotlin.jvm") version "2.0.21"
+        id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+        id("io.github.takahirom.roborazzi") version "1.43.0"
     }
 }
 dependencyResolutionManagement {
