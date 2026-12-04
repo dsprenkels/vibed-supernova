@@ -91,13 +91,17 @@ dependencies {
 // Robolectric normally downloads the Android framework jar while the tests run, and that
 // download can fail on CI. Let Gradle fetch it (cached like any dependency) and run offline.
 // The "i7" suffix must match the Robolectric version above (see its DefaultSdkProvider).
-val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
+// Robolectric needs SDK 34 (ScreenshotTest's @Config) and SDK 35 (targetSdk, to load the app).
+// One configuration each: in a single one Gradle would keep only the newest version.
+val robolectricSdk34: Configuration by configurations.creating { isTransitive = false }
+val robolectricSdk35: Configuration by configurations.creating { isTransitive = false }
 dependencies {
-    robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") // SDK 34, as in ScreenshotTest. One version only: Gradle would keep just the newest.
+    robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
 val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
 tasks.withType<Test>().configureEach {
-    val jars: FileCollection = robolectricSdk
+    val jars: FileCollection = robolectricSdk34 + robolectricSdk35
     val dir = robolectricJarDir.get().asFile
     inputs.files(jars)
     doFirst {
