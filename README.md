@@ -63,7 +63,7 @@ Ready for later: `Pitch` already has sharps and flats, and MIDI numbers, so a US
 
 ## Building
 
-**On GitHub, the easy way:** every push runs the tests, renders screenshots of every screen and builds a signed APK. On `main` every build becomes its own release `v0.1.<build number>`, and the screenshots are published as the `screenshots` pre-release. On other branches the screenshots are a build artifact.
+**On GitHub, the easy way:** every push runs the tests, renders screenshots of every screen and builds a signed APK. On `main` every build becomes its own release `v0.1.<build number>`, and the screenshots are published as the `screenshots` pre-release. Other branches publish theirs as the `screenshots-dev` pre-release.
 
 **In Android Studio:** open this folder and press Run. A debug build is signed with your own debug key, so it installs as a separate app and can't update the release build.
 

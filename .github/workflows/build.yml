@@ -49,22 +49,17 @@ jobs:
         if: always()
         run: ./gradlew --no-daemon :app:recordRoborazziDebug --tests '*ScreenshotTest*'
 
-      - name: Keep screenshots with this build
+      - name: Publish screenshots (pre-release "screenshots" on main, "screenshots-dev" on other branches)
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: app/build/outputs/roborazzi/*.png
-          if-no-files-found: ignore
-
-      - name: Publish screenshots (as the "screenshots" pre-release)
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete screenshots --yes --cleanup-tag 2>/dev/null || true
-          gh release create screenshots app/build/outputs/roborazzi/*.png --prerelease \
-            --title "Screenshots (build ${{ github.run_number }})" --notes "Rendered on GitHub, not on a phone." --latest=false
+          tag=screenshots
+          [ "$GITHUB_REF" = refs/heads/main ] || tag=screenshots-dev
+          ls app/build/outputs/roborazzi/*.png >/dev/null 2>&1 || exit 0
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" app/build/outputs/roborazzi/*.png --prerelease --target "$GITHUB_SHA" \
+            --title "Screenshots (${GITHUB_REF_NAME}, build ${{ github.run_number }})" --notes "Rendered on GitHub, not on a phone." --latest=false
 
       - name: Rename APK
         if: steps.key.outputs.present == 'true'
