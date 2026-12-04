@@ -93,8 +93,7 @@ dependencies {
 // The "i7" suffix must match the Robolectric version above (see its DefaultSdkProvider).
 val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
 dependencies {
-    robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") // SDK 34
-    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") // SDK 35
+    robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") // SDK 34, as in ScreenshotTest. One version only: Gradle would keep just the newest.
 }
 val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
 tasks.withType<Test>().configureEach {
