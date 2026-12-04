@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Supernova" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/space</item>
+        <item name="android:statusBarColor">@color/space</item>
+        <item name="android:navigationBarColor">@color/space_deep</item>
+    </style>
+    <color name="space">#1B1340</color>
+    <color name="space_deep">#0E0A24</color>
+</resources>

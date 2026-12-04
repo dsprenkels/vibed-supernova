@@ -1,0 +1,311 @@
+package nl.as8.vibed.supernova.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import nl.as8.vibed.supernova.core.Answer
+import nl.as8.vibed.supernova.core.GameState
+import nl.as8.vibed.supernova.core.Landmarks
+import nl.as8.vibed.supernova.core.LessonKind
+import nl.as8.vibed.supernova.core.LessonPlan
+import nl.as8.vibed.supernova.core.LessonSession
+import nl.as8.vibed.supernova.core.NoteCard
+import nl.as8.vibed.supernova.core.Pitch
+import nl.as8.vibed.supernova.core.landmarkHint
+
+const val SPEED_SECONDS = 60
+
+/** The white keys the piano shows for a lesson: every note in it, plus a little room. */
+fun keyboardRange(cards: List<NoteCard>): Pair<Pitch, Pitch> {
+    var lo = cards.minOf { it.pitch.diatonic } - 1
+    var hi = cards.maxOf { it.pitch.diatonic } + 1
+    while (hi - lo + 1 < 10) { lo--; if (hi - lo + 1 < 10) hi++ }
+    return Pitch(lo) to Pitch(hi)
+}
+
+/** Where a pressed key would be written in the same clef, to show next to the note after a mistake. */
+fun ghostFor(card: NoteCard, midi: Int): NoteCard? {
+    val p = Pitch.whiteKeyForMidi(midi) ?: Pitch.whiteKeyForMidi(midi - 1)?.let { Pitch(it.diatonic, 1) } ?: return null
+    return NoteCard(card.clef, p)
+}
+
+private val PRAISE = listOf("Nice!", "Great!", "Yes!", "Spot on!", "Stellar!", "Nailed it!")
+
+/** Runs a lesson: intro cards for new notes, then the questions. */
+@Composable
+fun LessonScreen(
+    plan: LessonPlan,
+    game: GameState,
+    startHearts: Int,
+    clock: () -> Long,
+    onKeySound: (Int) -> Unit,
+    onDone: (LessonSession) -> Unit,
+) {
+    val session = remember(plan) { LessonSession(plan, startHearts) }
+    var introAt by remember(plan) { mutableIntStateOf(0) }
+    var shownAt by remember(plan) { mutableLongStateOf(clock()) }
+    var last by remember(plan) { mutableStateOf<Answer?>(null) }
+    var tick by remember(plan) { mutableIntStateOf(0) } // forces recomposition after answers
+    var speedEndsAt by remember(plan) { mutableLongStateOf(0L) }
+    var nowMs by remember(plan) { mutableLongStateOf(clock()) }
+    val range = remember(plan) { keyboardRange(plan.questions + plan.intro) }
+    val praise = remember(tick) { PRAISE.random() }
+
+    BackHandler { onDone(session) }
+
+    if (introAt < plan.intro.size) {
+        val card = plan.intro[introAt]
+        IntroView(card, introAt, plan.intro.size, range, onKeySound) {
+            introAt++
+            shownAt = clock()
+        }
+        return
+    }
+
+    val isSpeed = plan.kind == LessonKind.SPEED
+    if (isSpeed) {
+        LaunchedEffect(plan) {
+            speedEndsAt = clock() + SPEED_SECONDS * 1000L
+            while (clock() < speedEndsAt) { delay(100); nowMs = clock() }
+            onDone(session)
+        }
+    }
+
+    fun next() {
+        last = null
+        shownAt = clock()
+        if (session.finished) onDone(session)
+    }
+
+    // A right answer moves on by itself.
+    val a = last
+    if (a != null && (a.correct || isSpeed)) {
+        LaunchedEffect(a) {
+            delay(if (a.correct) 450 else 650)
+            next()
+        }
+    }
+
+    tick.let { } // read so answers recompose
+    val card = a?.card ?: session.current ?: return
+    val marks = when {
+        a == null -> emptyMap()
+        a.correct -> mapOf(a.givenMidi to KeyMark.right)
+        else -> mapOf(a.givenMidi to KeyMark.wrong, a.card.pitch.midi to KeyMark.right)
+    }
+    LessonView(
+        kind = plan.kind,
+        progress = if (isSpeed) 1f - ((speedEndsAt - nowMs).coerceAtLeast(0) / (SPEED_SECONDS * 1000f)) else session.done.toFloat() / session.total,
+        hearts = session.hearts,
+        combo = session.combo,
+        score = session.answers.count { it.correct },
+        secondsLeft = if (isSpeed) ((speedEndsAt - nowMs).coerceAtLeast(0) / 1000).toInt() else 0,
+        card = card,
+        answer = a,
+        praise = praise,
+        scaffold = game.scaffoldFor(card),
+        labels = game.scaffoldFor(card),
+        range = range,
+        marks = marks,
+        onKey = { midi ->
+            if (last == null) {
+                onKeySound(midi)
+                last = session.answer(midi, clock() - shownAt)
+                tick++
+            }
+        },
+        onContinue = { next() },
+        onClose = { onDone(session) },
+    )
+}
+
+/** Everything on the lesson screen, without the logic, so it can be shown in screenshots. */
+@Composable
+fun LessonView(
+    kind: LessonKind,
+    progress: Float,
+    hearts: Int,
+    combo: Int,
+    score: Int,
+    secondsLeft: Int,
+    card: NoteCard,
+    answer: Answer?,
+    praise: String,
+    scaffold: Boolean,
+    labels: Boolean,
+    range: Pair<Pitch, Pitch>,
+    marks: Map<Int, Color>,
+    onKey: (Int) -> Unit,
+    onContinue: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val isSpeed = kind == LessonKind.SPEED
+    SpaceBackground(seed = 11) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            // Top bar: close, progress (or time), hearts (or score).
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                    GameIcon(Icon.CLOSE, size = 22.dp)
+                }
+                Spacer(Modifier.width(6.dp))
+                GameProgress(
+                    if (isSpeed) 1f - progress else progress, Modifier.weight(1f), height = 18.dp,
+                    brush = if (isSpeed) Brush.horizontalGradient(listOf(Nova.teal, Nova.sky)) else Brush.horizontalGradient(listOf(Nova.gold, Nova.orange)),
+                )
+                Spacer(Modifier.width(10.dp))
+                when (kind) {
+                    LessonKind.SPEED -> StatPill(Icon.CLOCK, "${secondsLeft}s", Nova.sky)
+                    LessonKind.LESSON -> StatPill(Icon.HEART, "$hearts", Nova.red)
+                    LessonKind.REVIEW -> StatPill(Icon.HEART, "+1", Nova.violet)
+                }
+            }
+            // Prompt line
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (kind) { LessonKind.SPEED -> "Speed round"; LessonKind.REVIEW -> "Practice"; else -> "Play this note" },
+                    color = Nova.text, fontWeight = FontWeight.Black, fontSize = 22.sp,
+                )
+                Grow()
+                if (isSpeed) {
+                    StatPill(Icon.STAR, "$score", Nova.gold)
+                } else if (combo >= 3) {
+                    StatPill(Icon.FLAME, "$combo in a row", Nova.orange)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            val look = when { answer == null -> NoteLook.PLAIN; answer.correct -> NoteLook.RIGHT; else -> NoteLook.WRONG }
+            GrandStaff(
+                card,
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                look = look,
+                ghost = if (answer != null && !answer.correct) ghostFor(card, answer.givenMidi) else null,
+                scaffold = scaffold,
+                noteLabel = if (answer != null && !isSpeed) card.pitch.name else null,
+            )
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().height(232.dp)) {
+                Piano(
+                    range.first, range.second,
+                    Modifier.fillMaxSize().padding(horizontal = 6.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)),
+                    labels = labels, marks = marks, enabled = answer == null, onKey = onKey,
+                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = answer != null && !isSpeed,
+                    enter = slideInVertically { it } + fadeIn(),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    if (answer != null) FeedbackPanel(answer, praise, onContinue)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedbackPanel(answer: Answer, praise: String, onContinue: () -> Unit) {
+    val ok = answer.correct
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .background(if (ok) Color(0xFF103D35) else Color(0xFF45172A))
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                GameIcon(if (ok) Icon.CHECK else Icon.CLOSE, size = 22.dp, tint = if (ok) Nova.tealDark else Nova.redDark)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                if (ok) praise else "It was ${answer.card.pitch.name}",
+                color = if (ok) Nova.teal else Nova.red, fontWeight = FontWeight.Black, fontSize = 22.sp,
+            )
+            if (ok && answer.ms <= 2500) {
+                Grow()
+                StatPill(Icon.BOLT, "fast", Nova.gold)
+            }
+        }
+        if (!ok) {
+            Spacer(Modifier.height(6.dp))
+            Text(landmarkHint(answer.card), color = Nova.text, fontSize = 15.sp, lineHeight = 20.sp)
+            Spacer(Modifier.height(12.dp))
+            ChunkyButton("Continue", onContinue, Modifier.fillMaxWidth(), color = Nova.red, lip = Nova.redDark)
+        }
+    }
+}
+
+/** Shown once for every new note: what it looks like, where it is, and how to find it from a landmark. */
+@Composable
+fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>, onKeySound: (Int) -> Unit, onNext: () -> Unit) {
+    val landmark = Landmarks.of(card)
+    SpaceBackground(seed = 5) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(Nova.novaBrush).padding(horizontal = 10.dp, vertical = 4.dp),
+                ) { Text("NEW NOTE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp) }
+                Grow()
+                Text("${index + 1} of $count", color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+            Text(
+                landmark?.title ?: card.pitch.name,
+                Modifier.padding(horizontal = 20.dp), color = Nova.text, fontWeight = FontWeight.Black, fontSize = 32.sp,
+            )
+            Text(
+                "${card.pitch.name} in the ${card.clef.label} clef",
+                Modifier.padding(horizontal = 20.dp), color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            GrandStaff(card, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), look = NoteLook.RIGHT, scaffold = true, noteLabel = card.pitch.name)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                landmarkHint(card), Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                color = Nova.text, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Start,
+            )
+            Spacer(Modifier.height(10.dp))
+            Piano(
+                range.first, range.second,
+                Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 6.dp),
+                labels = true, marks = mapOf(card.pitch.midi to KeyMark.right), onKey = onKeySound,
+            )
+            Spacer(Modifier.height(12.dp))
+            ChunkyButton("Got it", onNext, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep)
+            Spacer(Modifier.height(14.dp))
+        }
+    }
+}
+

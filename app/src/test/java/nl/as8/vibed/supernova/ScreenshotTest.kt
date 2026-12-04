@@ -1,0 +1,146 @@
+package nl.as8.vibed.supernova
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import nl.as8.vibed.supernova.core.Answer
+import nl.as8.vibed.supernova.core.Curriculum
+import nl.as8.vibed.supernova.core.DAY
+import nl.as8.vibed.supernova.core.GameState
+import nl.as8.vibed.supernova.core.LessonKind
+import nl.as8.vibed.supernova.core.NoteCard
+import nl.as8.vibed.supernova.core.NoteMemory
+import nl.as8.vibed.supernova.core.ReminderState
+import nl.as8.vibed.supernova.ui.IntroView
+import nl.as8.vibed.supernova.ui.KeyMark
+import nl.as8.vibed.supernova.ui.LessonView
+import nl.as8.vibed.supernova.ui.ReEnableReminderDialog
+import nl.as8.vibed.supernova.ui.ResultInfo
+import nl.as8.vibed.supernova.ui.ResultScreen
+import nl.as8.vibed.supernova.ui.SettingsScreen
+import nl.as8.vibed.supernova.ui.SupernovaTheme
+import nl.as8.vibed.supernova.ui.HomeScreen
+import nl.as8.vibed.supernova.ui.keyboardRange
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Renders every screen to build/outputs/roborazzi/ so the look can be reviewed without a
+ * phone. Run: ./gradlew recordRoborazziDebug. GitHub publishes them as the "screenshots"
+ * pre-release, and as a build artifact on every branch.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val now = 1_796_385_600_000L
+    private val today = now / DAY
+
+    private fun shoot(name: String, content: @Composable () -> Unit) {
+        compose.setContent { SupernovaTheme { content() } }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    /** Someone a few days in: three stages done, half way through the fourth. */
+    private val progressed: GameState = run {
+        val mem = mutableMapOf<String, NoteMemory>()
+        for (st in Curriculum.stages.take(3)) for (c in st.newNotes) mem[c.id] = NoteMemory(box = 3, seen = 8, correct = 7, avgMs = 1800)
+        for (c in Curriculum.stages[3].newNotes.take(4)) mem[c.id] = NoteMemory(box = 1, seen = 3, correct = 2, avgMs = 3200)
+        mem[Curriculum.stages[0].newNotes[0].id] = NoteMemory(box = 5)
+        GameState(
+            memory = mem, xp = 340, dailyXp = 22, dailyXpDay = today, streak = 5, bestStreak = 9,
+            lastPracticeDay = today, hearts = 3, heartsAt = now, lessonsDone = 14, speedBest = 31,
+            selectedStage = Curriculum.stages[3].id,
+        )
+    }
+
+    private fun lesson(name: String, card: NoteCard, answer: Answer?, kind: LessonKind = LessonKind.LESSON, scaffold: Boolean = true) {
+        val range = keyboardRange(Curriculum.notesUpTo("bass").filter { it.clef == card.clef } + card)
+        val marks = when {
+            answer == null -> emptyMap()
+            answer.correct -> mapOf(answer.givenMidi to KeyMark.right)
+            else -> mapOf(answer.givenMidi to KeyMark.wrong, card.pitch.midi to KeyMark.right)
+        }
+        shoot(name) {
+            LessonView(
+                kind = kind, progress = 0.35f, hearts = 4, combo = 4, score = 17, secondsLeft = 38,
+                card = card, answer = answer, praise = "Stellar!", scaffold = scaffold, labels = scaffold,
+                range = range, marks = marks, onKey = {}, onContinue = {}, onClose = {},
+            )
+        }
+    }
+
+    @Test fun homeNew() = shoot("01-home-new") {
+        HomeScreen(GameState(), now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun homeProgress() = shoot("02-home-progress") {
+        HomeScreen(progressed, now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun homeOutOfHearts() = shoot("03-home-no-hearts") {
+        HomeScreen(progressed.copy(hearts = 0, heartsAt = now - 7 * 60_000), now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun intro() = shoot("04-intro-treble-g") {
+        val card = NoteCard.treble("G4")
+        IntroView(card, 0, 2, keyboardRange(listOf(card, NoteCard.bass("F3"))), {}, {})
+    }
+
+    @Test fun question() = lesson("05-lesson-question", NoteCard.treble("A4"), null)
+
+    @Test fun right() = lesson("06-lesson-right", NoteCard.treble("A4"), Answer(NoteCard.treble("A4"), 69, 1400, true))
+
+    @Test fun wrong() = lesson("07-lesson-wrong", NoteCard.bass("E3"), Answer(NoteCard.bass("E3"), 55, 3100, true))
+
+    @Test fun ledgerHigh() = lesson("08-lesson-ledger-high", NoteCard.treble("F6"), null, scaffold = false)
+
+    @Test fun ledgerLow() = lesson("09-lesson-ledger-low", NoteCard.bass("G1"), null, scaffold = false)
+
+    @Test fun between() = lesson("10-lesson-between", NoteCard.treble("E3"), null, scaffold = false)
+
+    @Test fun speed() = lesson("11-speed-round", NoteCard.bass("C3"), null, kind = LessonKind.SPEED, scaffold = false)
+
+    private val result = ResultInfo(
+        kind = LessonKind.LESSON, outOfHearts = false, xp = 47, accuracy = 90, avgSeconds = 1.8, streak = 6,
+        streakExtended = true, goalReached = true, levelUp = false, level = 4,
+        learned = listOf(NoteCard.bass("E3"), NoteCard.bass("G3")), speedScore = 0, speedBest = 31, newBest = false,
+        stageCompleted = null, missed = listOf(NoteCard.bass("D3")),
+    )
+
+    @Test fun resultDone() = shoot("12-result") { ResultScreen(result, {}, {}) }
+
+    @Test fun resultHearts() = shoot("13-result-no-hearts") {
+        ResultScreen(result.copy(outOfHearts = true, streakExtended = false, goalReached = false, learned = emptyList(), accuracy = 60), {}, {})
+    }
+
+    @Test fun resultSpeed() = shoot("14-result-speed") {
+        ResultScreen(result.copy(kind = LessonKind.SPEED, speedScore = 34, speedBest = 34, newBest = true, xp = 34, streakExtended = false, goalReached = false, learned = emptyList(), missed = emptyList()), {}, {})
+    }
+
+    @Test fun settings() = shoot("15-settings") {
+        SettingsScreen(progressed.copy(reminder = ReminderState(enabled = true, hour = 19, minute = 30)), {}, {}, {}, {}, {}, {})
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test fun reminderDialog() {
+        compose.setContent {
+            SupernovaTheme {
+                HomeScreen(progressed, now, today, {}, {}, {}, {}, {})
+                ReEnableReminderDialog({}, {})
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/16-reminder-dialog.png")
+    }
+}
