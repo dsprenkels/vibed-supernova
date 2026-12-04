@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.State
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,11 +60,26 @@ data class ResultInfo(
     val stageCompleted: String?,
     /** Notes you missed this time, to look at once more. */
     val missed: List<NoteCard>,
+    /** For a skip-ahead test: whether it was passed, and the stage it was for. */
+    val testPassed: Boolean = false,
+    val testStage: String? = null,
+    /** An interrupted lesson is waiting and you have a heart for it. */
+    val canResume: Boolean = false,
 )
+
+private val ResultInfo.failed get() = outOfHearts || (kind == LessonKind.TEST_OUT && !testPassed)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit) {
+fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit, animate: Boolean = true, onResume: () -> Unit = {}) {
+    val clock = rememberCelebrationClock(play = animate && !r.failed)
+    val t = clock.value
+    // Things appear one after another: burst, title, tiles, banners.
+    fun appear(start: Float) = Modifier.graphicsLayer {
+        val p = phase(clock.value, start, 0.45f)
+        alpha = p
+        translationY = (1f - p) * 24.dp.toPx()
+    }
     SpaceBackground(seed = 3) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
@@ -70,10 +87,16 @@ fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit) 
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(24.dp))
-                Burst(if (r.outOfHearts) Icon.HEART else if (r.kind == LessonKind.SPEED) Icon.BOLT else Icon.STAR)
+                Burst(
+                    if (r.failed) Icon.HEART else if (r.kind == LessonKind.SPEED || r.kind == LessonKind.TEST_OUT) Icon.BOLT else Icon.STAR,
+                    scale = if (r.failed) 1f else pop(t, 0.05f, 0.6f),
+                    spin = if (r.failed) 0f else phase(t, 0f, CELEBRATION_SECONDS) * 60f,
+                )
                 Spacer(Modifier.height(8.dp))
                 val title = when {
                     r.outOfHearts -> "Out of hearts"
+                    r.kind == LessonKind.TEST_OUT && r.testPassed -> "Skipped ahead!"
+                    r.kind == LessonKind.TEST_OUT -> "Not quite yet"
                     r.stageCompleted != null -> "Stage complete!"
                     r.kind == LessonKind.SPEED && r.newBest -> "New record!"
                     r.kind == LessonKind.SPEED -> "Time's up!"
@@ -81,11 +104,17 @@ fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit) 
                     else -> "Lesson complete!"
                 }
                 Text(
-                    title, color = if (r.outOfHearts) Nova.red else Nova.gold,
+                    title, appear(0.35f).graphicsLayer {
+                        val k = if (r.failed) 1f else pop(clock.value, 0.35f, 0.5f)
+                        scaleX = k; scaleY = k
+                    },
+                    color = if (r.failed) Nova.red else Nova.gold,
                     fontWeight = FontWeight.Black, fontSize = 32.sp, textAlign = TextAlign.Center,
                 )
                 val sub = when {
-                    r.outOfHearts -> "Practice earns a heart back, and one refills every 30 minutes."
+                    r.outOfHearts -> "Your lesson is saved. Practice earns a heart back (one also refills every 30 minutes), then you continue where you stopped."
+                    r.kind == LessonKind.TEST_OUT && r.testPassed -> "${r.testStage} is open. Everything before it counts as learned."
+                    r.kind == LessonKind.TEST_OUT -> "More than ${nl.as8.vibed.supernova.core.Planner.TEST_OUT_MISTAKES} mistakes. Try again any time, or keep going step by step."
                     r.stageCompleted != null -> "You unlocked the next stop after ${r.stageCompleted}."
                     r.kind == LessonKind.SPEED -> "${r.speedScore} notes in $SPEED_SECONDS seconds. Best: ${r.speedBest}."
                     r.levelUp -> "Level up! You're now level ${r.level}."
@@ -93,41 +122,53 @@ fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit) 
                 }
                 if (sub != null) {
                     Spacer(Modifier.height(4.dp))
-                    Text(sub, color = Nova.text, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+                    Text(sub, appear(0.5f), color = Nova.text, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
                 }
                 Spacer(Modifier.height(22.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("Total XP", "+${r.xp}", Icon.BOLT, Nova.gold, Modifier.weight(1f))
+                    // XP counts up while the tiles pop in.
+                    val xpShown = (r.xp * phase(t, 0.7f, 1.2f)).toInt()
+                    StatTile("Total XP", "+$xpShown", Icon.BOLT, Nova.gold, Modifier.weight(1f).then(popIn(clock, 0.6f)))
                     if (r.kind == LessonKind.SPEED) {
-                        StatTile("Notes", "${r.speedScore}", Icon.STAR, Nova.teal, Modifier.weight(1f))
+                        StatTile("Notes", "${(r.speedScore * phase(t, 0.8f, 1.0f)).toInt()}", Icon.STAR, Nova.teal, Modifier.weight(1f).then(popIn(clock, 0.75f)))
                     } else {
-                        StatTile("Accuracy", "${r.accuracy}%", Icon.TARGET, Nova.teal, Modifier.weight(1f))
+                        StatTile("Accuracy", "${(r.accuracy * phase(t, 0.8f, 1.0f)).toInt()}%", Icon.TARGET, Nova.teal, Modifier.weight(1f).then(popIn(clock, 0.75f)))
                     }
-                    StatTile("Speed", "%.1fs".format(r.avgSeconds), Icon.CLOCK, Nova.violet, Modifier.weight(1f))
+                    StatTile("Speed", "%.1fs".format(r.avgSeconds), Icon.CLOCK, Nova.violet, Modifier.weight(1f).then(popIn(clock, 0.9f)))
                 }
                 if (r.streakExtended) {
                     Spacer(Modifier.height(14.dp))
-                    Banner(Icon.FLAME, "${r.streak}-day streak!", if (r.streak == 1) "A new streak starts today." else "Come back tomorrow to keep it going.", Nova.orange)
+                    Banner(Icon.FLAME, "${r.streak}-day streak!", if (r.streak == 1) "A new streak starts today." else "Come back tomorrow to keep it going.", Nova.orange, appear(1.3f))
                 }
                 if (r.goalReached) {
                     Spacer(Modifier.height(10.dp))
-                    Banner(Icon.TROPHY, "Daily goal reached", "That's your practice for today.", Nova.gold)
+                    Banner(Icon.TROPHY, "Daily goal reached", "That's your practice for today.", Nova.gold, appear(1.5f))
                 }
                 if (r.learned.isNotEmpty()) {
                     Spacer(Modifier.height(18.dp))
-                    SectionTitle("Newly learned")
-                    Spacer(Modifier.height(8.dp))
-                    NoteChips(r.learned, Nova.teal)
+                    Column(appear(1.7f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SectionTitle("Newly learned")
+                        Spacer(Modifier.height(8.dp))
+                        NoteChips(r.learned, Nova.teal)
+                    }
                 }
                 if (r.missed.isNotEmpty()) {
                     Spacer(Modifier.height(18.dp))
-                    SectionTitle("Look again at")
-                    Spacer(Modifier.height(8.dp))
-                    NoteChips(r.missed, Nova.red)
+                    Column(appear(1.8f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SectionTitle("Look again at")
+                        Spacer(Modifier.height(8.dp))
+                        NoteChips(r.missed, Nova.red)
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            if (r.outOfHearts) {
+            if (r.canResume && !r.outOfHearts) {
+                ChunkyButton("Back to your lesson", onResume, Modifier.fillMaxWidth(), icon = Icon.PLAY)
+                Spacer(Modifier.height(10.dp))
+                ChunkyButton("Back to the map", onContinue, Modifier.fillMaxWidth(), color = Nova.panelHi, lip = Nova.panelLo, height = 46.dp)
+            } else if (r.kind == LessonKind.TEST_OUT) {
+                ChunkyButton("Continue", onContinue, Modifier.fillMaxWidth())
+            } else if (r.outOfHearts) {
                 ChunkyButton("Practice for a heart", onPractice, Modifier.fillMaxWidth(), color = Nova.violet, lip = Nova.violetDark, icon = Icon.HEART)
                 Spacer(Modifier.height(10.dp))
                 ChunkyButton("Back to the map", onContinue, Modifier.fillMaxWidth(), color = Nova.panelHi, lip = Nova.panelLo)
@@ -136,7 +177,14 @@ fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit) 
             }
             Spacer(Modifier.height(16.dp))
         }
+        if (!r.failed && animate) SupernovaBurst(clock, origin = Offset(0.5f, 0.16f))
     }
+}
+
+private fun popIn(clock: State<Float>, start: Float) = Modifier.graphicsLayer {
+    val k = pop(clock.value, start, 0.45f)
+    scaleX = k; scaleY = k
+    alpha = phase(clock.value, start, 0.2f)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -158,9 +206,9 @@ private fun NoteChips(cards: List<NoteCard>, color: Color) {
 }
 
 @Composable
-private fun Banner(icon: Icon, title: String, text: String, color: Color) {
+private fun Banner(icon: Icon, title: String, text: String, color: Color, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.16f)).padding(14.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.16f)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GameIcon(icon, size = 36.dp)
@@ -174,9 +222,9 @@ private fun Banner(icon: Icon, title: String, text: String, color: Color) {
 
 /** A big icon with rays behind it. */
 @Composable
-private fun Burst(icon: Icon) {
-    Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
+private fun Burst(icon: Icon, scale: Float = 1f, spin: Float = 0f) {
+    Box(Modifier.size(150.dp).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }) {
             val c = Offset(size.width / 2, size.height / 2)
             drawCircle(Brush.radialGradient(listOf(Nova.orange.copy(alpha = 0.5f), Color.Transparent), center = c, radius = size.width / 2), size.width / 2, c)
             for (k in 0 until 12) {

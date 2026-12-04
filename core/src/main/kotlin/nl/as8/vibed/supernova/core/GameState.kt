@@ -48,6 +48,9 @@ data class ReminderState(
     val pausedForIgnoring: Boolean = false,
 )
 
+/** The rest of a lesson that ran out of hearts: its stage, the questions still to come, and how many were done. */
+data class ResumeLesson(val stageId: String, val questions: List<NoteCard>, val done: Int)
+
 data class GameState(
     val memory: Map<String, NoteMemory> = emptyMap(),
     val xp: Int = 0,
@@ -68,6 +71,10 @@ data class GameState(
     val keySound: Boolean = true,
     val reminder: ReminderState = ReminderState(),
     val selectedStage: String? = null,
+    /** Practice and speed rounds only use this clef; null = both. */
+    val practiceClef: Clef? = null,
+    /** A lesson that stopped because you ran out of hearts, to pick up where you left off. */
+    val resume: ResumeLesson? = null,
 ) {
     fun mem(card: NoteCard) = memory[card.id] ?: NoteMemory()
     fun introduced(card: NoteCard) = memory.containsKey(card.id)
@@ -173,6 +180,14 @@ object Progress {
         val playable = Curriculum.stages.withIndex().filter { stageIndexUnlocked(s, it.index) }
         return playable.lastOrNull { !isComplete(s, it.value) }?.value ?: playable.last().value
     }
+
+    /** The stage shown in the panel on the map: the one you tapped, even if it is still locked. */
+    fun selected(s: GameState): Stage =
+        s.selectedStage?.let { id -> Curriculum.stages.firstOrNull { it.id == id } }
+            ?.takeIf { it.kind == StageKind.NOTES } ?: current(s)
+
+    /** A locked stage you can test out to: any later lesson stage. */
+    fun canTestOut(s: GameState, stage: Stage) = stage.kind == StageKind.NOTES && !isUnlocked(s, stage)
 
     fun current(s: GameState): Stage =
         s.selectedStage?.let { id -> Curriculum.stages.firstOrNull { it.id == id } }

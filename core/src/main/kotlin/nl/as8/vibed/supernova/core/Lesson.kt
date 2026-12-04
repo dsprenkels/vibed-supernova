@@ -9,6 +9,11 @@ enum class LessonKind {
     REVIEW,
     /** As many notes as you can in 60 seconds. */
     SPEED,
+    /**
+     * Skip ahead: a short test on everything before a locked stage. Pass it (at most
+     * [Planner.TEST_OUT_MISTAKES] mistakes) and that stage opens. Costs no hearts.
+     */
+    TEST_OUT,
 }
 
 data class LessonPlan(
@@ -17,6 +22,8 @@ data class LessonPlan(
     /** Notes shown for the first time, each with an intro card before the questions. */
     val intro: List<NoteCard>,
     val questions: List<NoteCard>,
+    /** Questions already answered before this plan, when it continues an interrupted lesson. */
+    val doneBefore: Int = 0,
 )
 
 object Planner {
@@ -25,6 +32,9 @@ object Planner {
     const val SPEED_SIZE = 300
     /** Times each new note is asked in its first lesson, spread over the lesson. */
     const val NEW_NOTE_REPEATS = 3
+    const val TEST_OUT_SIZE = 16
+    /** Mistakes allowed in a test-out; one more ends it. */
+    const val TEST_OUT_MISTAKES = 2
 
     /**
      * How many new notes to add. This keeps first-try accuracy near 80–90%:
@@ -51,12 +61,39 @@ object Planner {
         return w
     }
 
+    /** The rest of the lesson that ran out of hearts, or null. */
+    fun resumePlan(s: GameState): LessonPlan? = s.resume?.let {
+        LessonPlan(LessonKind.LESSON, it.stageId, emptyList(), it.questions, doneBefore = it.done)
+    }
+
     fun plan(s: GameState, kind: LessonKind, stage: Stage?, now: Long, rnd: Random = Random.Default): LessonPlan =
         when (kind) {
             LessonKind.LESSON -> planStage(s, stage ?: Progress.current(s), now, rnd)
             LessonKind.REVIEW -> planReview(s, now, rnd)
             LessonKind.SPEED -> planSpeed(s, now, rnd)
+            LessonKind.TEST_OUT -> planTestOut(s, requireNotNull(stage), rnd)
         }
+
+    /** The notes a test-out for [target] covers: everything taught before it. */
+    fun testOutNotes(target: Stage): List<NoteCard> =
+        Curriculum.stages.take(Curriculum.indexOf(target.id)).flatMap { it.newNotes }
+
+    /**
+     * Up to [TEST_OUT_SIZE] different notes from before [target], notes you haven't
+     * learned yet first, spread over the stages so each one is checked.
+     */
+    private fun planTestOut(s: GameState, target: Stage, rnd: Random): LessonPlan {
+        val pool = testOutNotes(target)
+        val unknown = pool.filter { !s.mem(it).learned }.shuffled(rnd)
+        val known = pool.filter { s.mem(it).learned }.shuffled(rnd)
+        // Round-robin over stages so a long test still touches every stage.
+        val byStage = Curriculum.stages.map { st -> unknown.filter { it in st.newNotes } }.filter { it.isNotEmpty() }
+        val spread = mutableListOf<NoteCard>()
+        var k = 0
+        while (spread.size < unknown.size) { for (l in byStage) if (k < l.size) spread += l[k]; k++ }
+        val picked = (spread + known).take(TEST_OUT_SIZE)
+        return LessonPlan(LessonKind.TEST_OUT, target.id, emptyList(), arrange(picked, emptyList(), rnd))
+    }
 
     private fun planStage(s: GameState, stage: Stage, now: Long, rnd: Random): LessonPlan {
         val before = Curriculum.stages.take(Curriculum.indexOf(stage.id)).flatMap { it.newNotes }.filter { s.introduced(it) }
@@ -85,16 +122,20 @@ object Planner {
         return LessonPlan(LessonKind.LESSON, stage.id, fresh, arrange(fill + review, repeats, rnd))
     }
 
+    /** [cards] in the chosen practice clef, or all of them if that leaves none. */
+    private fun inClef(s: GameState, cards: List<NoteCard>): List<NoteCard> =
+        s.practiceClef?.let { c -> cards.filter { it.clef == c }.ifEmpty { null } } ?: cards
+
     private fun planReview(s: GameState, now: Long, rnd: Random): LessonPlan {
-        val pool = s.introducedCards.ifEmpty { Curriculum.stages.first().newNotes }
+        val pool = inClef(s, s.introducedCards.ifEmpty { Curriculum.stages.first().newNotes })
         val due = pool.filter { s.mem(it).dueAt <= now }.sortedByDescending { need(s, it, now) }
         val picked = (due.take(REVIEW_SIZE / 2) + weighted(s, pool, REVIEW_SIZE, now, rnd)).take(REVIEW_SIZE)
         return LessonPlan(LessonKind.REVIEW, null, emptyList(), arrange(picked, emptyList(), rnd))
     }
 
     private fun planSpeed(s: GameState, now: Long, rnd: Random): LessonPlan {
-        val learned = s.introducedCards.filter { s.mem(it).box >= 1 }
-        val pool = learned.ifEmpty { s.introducedCards }.ifEmpty { Curriculum.stages.first().newNotes }
+        val met = inClef(s, s.introducedCards)
+        val pool = met.filter { s.mem(it).box >= 1 }.ifEmpty { met }.ifEmpty { Curriculum.stages.first().newNotes }
         return LessonPlan(LessonKind.SPEED, null, emptyList(), arrange(weighted(s, pool, SPEED_SIZE, now, rnd), emptyList(), rnd))
     }
 
@@ -161,10 +202,17 @@ class LessonSession(val plan: LessonPlan, startHearts: Int) {
     var hearts = startHearts
         private set
 
-    val current: NoteCard? get() = if (outOfHearts) null else queue.firstOrNull()
+    val current: NoteCard? get() = if (outOfHearts || failed) null else queue.firstOrNull()
     val outOfHearts: Boolean get() = plan.kind == LessonKind.LESSON && hearts <= 0
+    /** A test-out with too many mistakes. */
+    val failed: Boolean get() = plan.kind == LessonKind.TEST_OUT && mistakes > Planner.TEST_OUT_MISTAKES
+    val passed: Boolean get() = plan.kind == LessonKind.TEST_OUT && finished && !failed
+    /** Mistakes you can still make in a test-out. */
+    val mistakesLeft: Int get() = (Planner.TEST_OUT_MISTAKES + 1 - mistakes).coerceAtLeast(0)
     val finished: Boolean get() = current == null
     val total: Int get() = answers.size + queue.size
+    /** The questions not asked yet (including the current one). */
+    val remaining: List<NoteCard> get() = queue.toList()
     val done: Int get() = answers.size
     val mistakes: Int get() = answers.count { !it.correct }
     val combo: Int get() = answers.takeLastWhile { it.correct }.size
@@ -177,7 +225,7 @@ class LessonSession(val plan: LessonPlan, startHearts: Int) {
         if (!a.correct) {
             missed += card
             if (plan.kind == LessonKind.LESSON) hearts--
-            if (plan.kind != LessonKind.SPEED) {
+            if (plan.kind == LessonKind.LESSON || plan.kind == LessonKind.REVIEW) {
                 // Bring it back soon, then once more a bit later.
                 queue.add(minOf(RETRY_GAP, queue.size), card)
                 queue.add(minOf(RETRY_GAP * 3, queue.size), card)
@@ -192,8 +240,8 @@ class LessonSession(val plan: LessonPlan, startHearts: Int) {
             xp += 1
             if (plan.kind != LessonKind.SPEED && a.ms <= 2500) xp += 1
         }
-        if (plan.kind != LessonKind.SPEED && finished && !outOfHearts) {
-            xp += if (plan.kind == LessonKind.LESSON) 10 else 5
+        if (plan.kind != LessonKind.SPEED && finished && !outOfHearts && !failed) {
+            xp += when (plan.kind) { LessonKind.LESSON -> 10; LessonKind.TEST_OUT -> 20; else -> 5 }
             if (missed.isEmpty()) xp += 5
         }
         return xp
@@ -220,6 +268,26 @@ data class LessonOutcome(
 )
 
 object Scoring {
+    /**
+     * After a passed test-out every note before [target] counts as learned, and mix stages
+     * count as played, so [target] opens. Notes you missed in the test are due right away,
+     * so they come up again soon.
+     */
+    private fun passTestOut(s: GameState, target: Stage, session: LessonSession, now: Long): GameState {
+        val missed = session.answers.filter { !it.correct }.map { it.card }.toSet()
+        val mem = s.memory.toMutableMap()
+        for (card in Planner.testOutNotes(target)) {
+            val m = mem[card.id] ?: NoteMemory()
+            val box = maxOf(m.box, NoteMemory.LEARNED_BOX)
+            val due = if (card in missed) now else maxOf(m.dueAt, now + NoteMemory.INTERVAL_DAYS[box] * DAY)
+            mem[card.id] = m.copy(box = box, dueAt = due)
+        }
+        val before = Curriculum.stages.take(Curriculum.indexOf(target.id))
+        val lessons = s.stageLessons.toMutableMap()
+        for (st in before) if (st.newNotes.isEmpty()) lessons[st.id] = maxOf(lessons[st.id] ?: 0, 2)
+        return s.copy(memory = mem, stageLessons = lessons, selectedStage = target.id)
+    }
+
     /** Records the answers of a finished (or abandoned) lesson into the state. */
     fun finish(s0: GameState, session: LessonSession, now: Long, today: Long): LessonOutcome {
         val lessonNo = s0.lessonsDone + 1
@@ -229,6 +297,8 @@ object Scoring {
         val wasLearned = session.answers.map { it.card }.distinct().filter { s0.mem(it).learned }.toSet()
         for (card in session.plan.intro) mem.putIfAbsent(card.id, NoteMemory())
         for (a in session.answers) {
+            // A test-out only adds notes you haven't met yet when you pass it (passTestOut).
+            if (session.plan.kind == LessonKind.TEST_OUT && a.card.id !in s0.memory) continue
             val m = mem[a.card.id] ?: NoteMemory()
             var n = m.copy(seen = m.seen + 1)
             if (a.correct) {
@@ -238,7 +308,9 @@ object Scoring {
                 )
             }
             // Speed rounds record times but don't move boxes: a slip under time pressure is not forgetting.
-            if (session.plan.kind != LessonKind.SPEED) {
+            if (session.plan.kind == LessonKind.TEST_OUT) {
+                // Handled as a whole by passTestOut; a failed test changes nothing.
+            } else if (session.plan.kind != LessonKind.SPEED) {
                 if (!a.correct) {
                     n = n.copy(box = minOf(n.box, 1), dueAt = now, lastLesson = lessonNo)
                 } else if (a.firstTry && n.lastLesson != lessonNo && a.ms <= NoteMemory.fluentMs(m.box)) {
@@ -249,7 +321,7 @@ object Scoring {
             mem[a.card.id] = n
         }
         val xp = session.xpEarned()
-        val completed = session.finished && !session.outOfHearts
+        val completed = session.finished && !session.outOfHearts && !session.failed
         val firstTries = session.answers.filter { it.firstTry && session.plan.kind != LessonKind.SPEED }.map { it.correct }
         var s = s0.copy(
             memory = mem,
@@ -279,7 +351,17 @@ object Scoring {
         s = when (session.plan.kind) {
             LessonKind.LESSON -> s.withHearts(heartsNow - session.mistakes, now)
             LessonKind.REVIEW -> if (completed) s.withHearts(heartsNow + 1, now) else s
-            LessonKind.SPEED -> s
+            LessonKind.SPEED, LessonKind.TEST_OUT -> s
+        }
+        if (session.passed && stage != null) s = passTestOut(s, stage, session, now)
+        if (session.plan.kind == LessonKind.LESSON && stage != null) {
+            s = when {
+                // Keep the rest of the lesson for when a heart is back.
+                session.outOfHearts -> s.copy(resume = ResumeLesson(stage.id, session.remaining, session.plan.doneBefore + session.done))
+                completed -> s.copy(resume = null)
+                // Left halfway on purpose: keep any earlier unfinished lesson as it was.
+                else -> s
+            }
         }
         val speedScore = if (session.plan.kind == LessonKind.SPEED) session.answers.count { it.correct } else 0
         val newBest = session.plan.kind == LessonKind.SPEED && speedScore > s0.speedBest
@@ -293,7 +375,7 @@ object Scoring {
             levelUp = s.level > s0.level,
             newlyLearned = learnedNow,
             newBest = newBest,
-            stageCompleted = stage != null && !completedBefore && Progress.isComplete(s, stage),
+            stageCompleted = stage != null && session.plan.kind == LessonKind.LESSON && !completedBefore && Progress.isComplete(s, stage),
         )
     }
 }

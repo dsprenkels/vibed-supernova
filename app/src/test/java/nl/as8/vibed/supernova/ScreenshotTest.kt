@@ -143,4 +143,38 @@ class ScreenshotTest {
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/16-reminder-dialog.png")
     }
+
+    @Test fun skipAhead() = shoot("17-home-skip-ahead") {
+        HomeScreen(progressed.copy(selectedStage = "middle"), now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun resumeLesson() = shoot("18-home-continue-lesson") {
+        val st = Curriculum.stages[3]
+        HomeScreen(progressed.copy(practiceClef = nl.as8.vibed.supernova.core.Clef.BASS,
+            resume = nl.as8.vibed.supernova.core.ResumeLesson(st.id, st.newNotes.take(7), 13)), now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun skipAheadPassed() = shoot("19-result-skip-passed") {
+        ResultScreen(result.copy(kind = LessonKind.TEST_OUT, testPassed = true, testStage = "Around middle C", xp = 52,
+            streakExtended = false, goalReached = false, learned = emptyList(), accuracy = 94), {}, {})
+    }
+
+    @Test fun skipAheadFailed() = shoot("20-result-skip-failed") {
+        ResultScreen(result.copy(kind = LessonKind.TEST_OUT, testPassed = false, testStage = "Around middle C", xp = 9,
+            streakExtended = false, goalReached = false, learned = emptyList(), accuracy = 70), {}, {})
+    }
+
+    @Test fun practiceThenResume() = shoot("21-result-back-to-lesson") {
+        ResultScreen(result.copy(kind = LessonKind.REVIEW, canResume = true, streakExtended = false, goalReached = false, learned = emptyList()), {}, {})
+    }
+
+    /** The celebration caught mid-flight, about 0.9 s in. */
+    @Test fun celebrationMidway() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { SupernovaTheme { ResultScreen(result, {}, {}) } }
+        compose.mainClock.advanceTimeBy(900)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/22-result-celebration-0.9s.png")
+        compose.mainClock.advanceTimeBy(500)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/23-result-celebration-1.4s.png")
+    }
 }

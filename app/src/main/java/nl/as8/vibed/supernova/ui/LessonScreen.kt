@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import nl.as8.vibed.supernova.core.Answer
+import nl.as8.vibed.supernova.core.Clef
 import nl.as8.vibed.supernova.core.GameState
 import nl.as8.vibed.supernova.core.Landmarks
 import nl.as8.vibed.supernova.core.LessonKind
@@ -133,16 +134,18 @@ fun LessonScreen(
     }
     LessonView(
         kind = plan.kind,
-        progress = if (isSpeed) 1f - ((speedEndsAt - nowMs).coerceAtLeast(0) / (SPEED_SECONDS * 1000f)) else session.done.toFloat() / session.total,
-        hearts = session.hearts,
+        progress = if (isSpeed) 1f - ((speedEndsAt - nowMs).coerceAtLeast(0) / (SPEED_SECONDS * 1000f))
+            else (plan.doneBefore + session.done).toFloat() / (plan.doneBefore + session.total),
+        hearts = if (plan.kind == LessonKind.TEST_OUT) session.mistakesLeft else session.hearts,
         combo = session.combo,
         score = session.answers.count { it.correct },
         secondsLeft = if (isSpeed) ((speedEndsAt - nowMs).coerceAtLeast(0) / 1000).toInt() else 0,
         card = card,
         answer = a,
         praise = praise,
-        scaffold = game.scaffoldFor(card),
-        labels = game.scaffoldFor(card),
+        // A test shows no landmark tags, and letters only if you chose "Always".
+        scaffold = plan.kind != LessonKind.TEST_OUT && game.scaffoldFor(card),
+        labels = if (plan.kind == LessonKind.TEST_OUT) game.letterLabels == nl.as8.vibed.supernova.core.LetterLabels.ON else game.scaffoldFor(card),
         range = range,
         marks = marks,
         onKey = { midi ->
@@ -195,6 +198,7 @@ fun LessonView(
                     LessonKind.SPEED -> StatPill(Icon.CLOCK, "${secondsLeft}s", Nova.sky)
                     LessonKind.LESSON -> StatPill(Icon.HEART, "$hearts", Nova.red)
                     LessonKind.REVIEW -> StatPill(Icon.HEART, "+1", Nova.violet)
+                    LessonKind.TEST_OUT -> StatPill(Icon.HEART, "$hearts", Nova.violet)
                 }
             }
             // Prompt line, which turns into praise after a right answer.
@@ -206,6 +210,7 @@ fun LessonView(
                         answer != null && isSpeed -> "It was ${card.pitch.name}"
                         kind == LessonKind.SPEED -> "Speed round"
                         kind == LessonKind.REVIEW -> "Practice"
+                        kind == LessonKind.TEST_OUT -> "Skip-ahead test"
                         else -> "Play this note"
                     },
                     color = when { ok -> Nova.teal; answer != null && isSpeed -> Nova.red; else -> Nova.text },
@@ -244,8 +249,10 @@ fun LessonView(
             Spacer(Modifier.height(10.dp))
             Piano(
                 range.first, range.second,
-                Modifier.fillMaxWidth().height(210.dp).padding(horizontal = 6.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)),
+                Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 4.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)),
                 labels = labels, marks = marks, enabled = answer == null, onKey = onKey,
+                // Answers are white keys only for now; centre on the clef's own region.
+                centerOn = if (card.clef == Clef.TREBLE) Pitch.parse("B4") else Pitch.parse("D3"),
             )
         }
     }

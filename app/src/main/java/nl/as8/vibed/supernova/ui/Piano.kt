@@ -43,9 +43,9 @@ object KeyMark {
     val hint = Nova.gold
 }
 
-private class KeyLayout(val low: Pitch, val count: Int, val keyW: Float, val height: Float) {
-    val blackW = keyW * 0.6f
-    val blackH = height * 0.6f
+private class KeyLayout(val low: Pitch, val count: Int, val keyW: Float, val height: Float, val blackKeys: Boolean = true) {
+    val blackW = keyW * 0.56f
+    val blackH = height * 0.56f
     fun white(i: Int) = Pitch(low.diatonic + i)
     /** Black key to the right of white key i (C, D, F, G, A have one), as a MIDI number. */
     fun blackRightOf(i: Int): Int? {
@@ -55,7 +55,9 @@ private class KeyLayout(val low: Pitch, val count: Int, val keyW: Float, val hei
     }
     fun blackRect(i: Int) = Rect(Offset((i + 1) * keyW - blackW / 2, 0f), Size(blackW, blackH))
     fun hit(o: Offset): Int? {
-        if (o.y < blackH) {
+        // With only white-key answers, a tap on a black key counts for the white key under
+        // the finger, so a slightly-off tap isn't a mistake.
+        if (blackKeys && o.y < blackH) {
             for (i in 0 until count) {
                 val b = blackRightOf(i) ?: continue
                 if (blackRect(i).contains(o)) return b
@@ -79,7 +81,11 @@ fun Piano(
     labels: Boolean = false,
     marks: Map<Int, Color> = emptyMap(),
     enabled: Boolean = true,
-    minKeyWidth: androidx.compose.ui.unit.Dp = 27.dp,
+    minKeyWidth: androidx.compose.ui.unit.Dp = 44.dp,
+    /** Tappable black keys. Off while every answer is a white key. */
+    blackKeys: Boolean = false,
+    /** When the keyboard scrolls, keep this key in the middle (changes only per clef, so it gives nothing away). */
+    centerOn: Pitch? = null,
     onKey: (Int) -> Unit = {},
 ) {
     val count = high.diatonic - low.diatonic + 1
@@ -93,17 +99,21 @@ fun Piano(
         val keyW = if (scrolls) minW else fitW
         val totalW = with(density) { (keyW * count).toDp() }
         val scroll = rememberScrollState()
-        LaunchedEffect(low, high, scrolls) {
-            // Start in the middle of the range, not near the answer.
-            if (scrolls) scroll.scrollTo(scroll.maxValue / 2)
+        LaunchedEffect(low, high, scrolls, centerOn) {
+            if (!scrolls) return@LaunchedEffect
+            val target = if (centerOn == null) scroll.maxValue / 2 else {
+                val i = centerOn.diatonic - low.diatonic
+                ((i + 0.5f) * keyW - constraints.maxWidth / 2f).toInt().coerceIn(0, scroll.maxValue)
+            }
+            if (scroll.value == 0 && target != 0) scroll.scrollTo(target) else scroll.animateScrollTo(target)
         }
         val canvasMod = if (scrolls) Modifier.horizontalScroll(scroll, enabled = enabled) else Modifier
         Canvas(
             canvasMod
                 .width(totalW)
                 .fillMaxHeight()
-                .pointerInput(low, high, keyW, enabled) {
-                    val layout = KeyLayout(low, count, keyW, size.height.toFloat())
+                .pointerInput(low, high, keyW, enabled, blackKeys) {
+                    val layout = KeyLayout(low, count, keyW, size.height.toFloat(), blackKeys)
                     detectTapGestures(
                         onPress = { o ->
                             if (enabled) {

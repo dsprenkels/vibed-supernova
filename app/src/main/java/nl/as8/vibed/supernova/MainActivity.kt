@@ -79,11 +79,13 @@ class MainActivity : ComponentActivity() {
             screen = Screen.Lesson(plan, state.heartsNow(now()))
         }
 
+        fun resume(plan: LessonPlan) { screen = Screen.Lesson(plan, state.heartsNow(now())) }
+
         fun finish(session: LessonSession) {
             if (session.answers.isEmpty()) { screen = Screen.Home; return }
             val o = Scoring.finish(state, session, now(), today())
             save(o.state)
-            val ended = session.finished || session.plan.kind == LessonKind.SPEED
+            val ended = session.finished || session.plan.kind == LessonKind.SPEED || session.failed
             if (!ended) { screen = Screen.Home; return }
             val right = session.answers.filter { it.correct }
             screen = Screen.Result(
@@ -104,6 +106,9 @@ class MainActivity : ComponentActivity() {
                     newBest = o.newBest,
                     stageCompleted = if (o.stageCompleted) session.plan.stageId?.let { nl.as8.vibed.supernova.core.Curriculum.stage(it).title } else null,
                     missed = session.answers.filter { !it.correct }.map { it.card }.distinct(),
+                    testPassed = session.passed,
+                    canResume = o.state.resume != null && o.state.heartsNow(now()) > 0 && session.plan.kind == LessonKind.REVIEW,
+                    testStage = session.plan.stageId?.let { nl.as8.vibed.supernova.core.Curriculum.stage(it).title },
                 )
             )
         }
@@ -113,9 +118,11 @@ class MainActivity : ComponentActivity() {
                 HomeScreen(
                     state, now(), today(),
                     onSelect = { save(state.copy(selectedStage = it.id)) },
-                    onStart = { start(LessonKind.LESSON, it) },
+                    onStart = { st -> Planner.resumePlan(state)?.takeIf { it.stageId == st.id }?.let { resume(it) } ?: start(LessonKind.LESSON, st) },
                     onReview = { start(LessonKind.REVIEW) },
                     onSpeed = { start(LessonKind.SPEED) },
+                    onTestOut = { start(LessonKind.TEST_OUT, it) },
+                    onPracticeClef = { save(state.copy(practiceClef = it)) },
                     onSettings = { screen = Screen.Settings },
                 )
                 if (Reminders.shouldAskToReEnable(state.reminder)) {
@@ -146,7 +153,10 @@ class MainActivity : ComponentActivity() {
             )
             is Screen.Result -> {
                 BackHandler { screen = Screen.Home }
-                ResultScreen(sc.info, onContinue = { screen = Screen.Home }, onPractice = { start(LessonKind.REVIEW) })
+                ResultScreen(
+                    sc.info, onContinue = { screen = Screen.Home }, onPractice = { start(LessonKind.REVIEW) },
+                    onResume = { Planner.resumePlan(state)?.let { resume(it) } ?: run { screen = Screen.Home } },
+                )
             }
         }
     }
