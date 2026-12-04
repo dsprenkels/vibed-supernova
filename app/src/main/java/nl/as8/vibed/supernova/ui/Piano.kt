@@ -5,6 +5,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
@@ -190,3 +195,69 @@ private fun DrawScope.drawKeys(k: KeyLayout, labels: Boolean, marks: Map<Int, Co
 }
 
 private fun Color.darken(f: Float = 0.75f) = Color(red * f, green * f, blue * f, alpha)
+
+/**
+ * The piano for a lesson, with a thin map of the whole keyboard above it. The window
+ * slides sideways (briefly) only when it changes, which happens when the clef changes.
+ */
+@Composable
+fun LessonKeyboard(
+    low: Pitch,
+    high: Pitch,
+    modifier: Modifier = Modifier,
+    labels: Boolean = false,
+    marks: Map<Int, Color> = emptyMap(),
+    enabled: Boolean = true,
+    onKey: (Int) -> Unit = {},
+) {
+    androidx.compose.foundation.layout.Column(modifier) {
+        KeyboardMap(low, high, Modifier.fillMaxWidth().height(16.dp).padding(horizontal = 10.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+        androidx.compose.animation.AnimatedContent(
+            targetState = low.diatonic to high.diatonic,
+            transitionSpec = {
+                val dir = if (targetState.first > initialState.first) 1 else -1
+                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { it * dir } togetherWith
+                    androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(280)) { -it * dir })
+            },
+            modifier = Modifier.fillMaxWidth().weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)),
+            label = "keyboard",
+        ) { (lo, hi) ->
+            Piano(
+                Pitch(lo), Pitch(hi), Modifier.fillMaxWidth().fillMaxHeight(),
+                labels = labels, marks = marks, enabled = enabled, minKeyWidth = 20.dp, onKey = onKey,
+            )
+        }
+    }
+}
+
+/** The whole range the app uses (C1 to C7) as a thin strip, with the visible keys highlighted. */
+@Composable
+fun KeyboardMap(low: Pitch, high: Pitch, modifier: Modifier = Modifier) {
+    val first = Pitch.parse("C1").diatonic
+    val last = Pitch.parse("C7").diatonic
+    val lo by androidx.compose.animation.core.animateFloatAsState(low.diatonic.toFloat(), androidx.compose.animation.core.tween(280), label = "mapLo")
+    val hi by androidx.compose.animation.core.animateFloatAsState(high.diatonic.toFloat(), androidx.compose.animation.core.tween(280), label = "mapHi")
+    Canvas(modifier) {
+        val n = last - first + 1
+        val w = size.width / n
+        val r = CornerRadius(3.dp.toPx())
+        drawRoundRect(Color.White.copy(alpha = 0.16f), Offset.Zero, size, r)
+        for (i in 1 until n) {
+            val x = i * w
+            drawLine(Nova.space.copy(alpha = 0.7f), Offset(x, 0f), Offset(x, size.height), 1f)
+            val l = Pitch(first + i - 1).letter
+            if (l != Letter.E && l != Letter.B) {
+                drawRect(Nova.space.copy(alpha = 0.55f), Offset(x - w * 0.3f, 0f), Size(w * 0.6f, size.height * 0.55f))
+            }
+        }
+        // Visible window
+        val x0 = (lo - first) * w
+        val x1 = (hi - first + 1) * w
+        drawRoundRect(Nova.gold.copy(alpha = 0.35f), Offset(x0, 0f), Size(x1 - x0, size.height), r)
+        drawRoundRect(Nova.gold, Offset(x0, 0f), Size(x1 - x0, size.height), r, style = Stroke(2.dp.toPx()))
+        // Middle C
+        val mc = (Pitch.parse("C4").diatonic - first + 0.5f) * w
+        drawCircle(Nova.orange, 2.5.dp.toPx(), Offset(mc, size.height * 0.78f))
+    }
+}

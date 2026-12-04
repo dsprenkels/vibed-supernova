@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import nl.as8.vibed.supernova.core.Answer
-import nl.as8.vibed.supernova.core.Clef
+import nl.as8.vibed.supernova.core.KeyboardWindows
 import nl.as8.vibed.supernova.core.GameState
 import nl.as8.vibed.supernova.core.Landmarks
 import nl.as8.vibed.supernova.core.LessonKind
@@ -54,7 +54,7 @@ import nl.as8.vibed.supernova.core.landmarkHint
 
 const val SPEED_SECONDS = 60
 
-/** The white keys the piano shows for a lesson: every note in it, plus a little room. */
+/** All the notes of [cards] on one keyboard (used for previews). The lesson itself uses [KeyboardWindows]. */
 fun keyboardRange(cards: List<NoteCard>): Pair<Pitch, Pitch> {
     // Whole octaves, C to C, so the ends of the keyboard don't give the lowest or highest
     // answer away, and the keys sit where they always do.
@@ -89,14 +89,15 @@ fun LessonScreen(
     var tick by remember(plan) { mutableIntStateOf(0) } // forces recomposition after answers
     var speedEndsAt by remember(plan) { mutableLongStateOf(0L) }
     var nowMs by remember(plan) { mutableLongStateOf(clock()) }
-    val range = remember(plan) { keyboardRange(plan.questions + plan.intro) }
+    val windows = remember(plan) { KeyboardWindows(plan.questions + plan.intro) }
+    fun rangeFor(c: NoteCard) = windows.forCard(c).let { Pitch(it.first) to Pitch(it.last) }
     val praise = remember(tick) { PRAISE.random() }
 
     BackHandler { onDone(session) }
 
     if (introAt < plan.intro.size) {
         val card = plan.intro[introAt]
-        IntroView(card, introAt, plan.intro.size, range, onKeySound) {
+        IntroView(card, introAt, plan.intro.size, rangeFor(card), onKeySound) {
             introAt++
             shownAt = clock()
         }
@@ -148,7 +149,7 @@ fun LessonScreen(
         // A test shows no landmark tags, and letters only if you chose "Always".
         scaffold = plan.kind != LessonKind.TEST_OUT && game.scaffoldFor(card),
         labels = if (plan.kind == LessonKind.TEST_OUT) game.letterLabels == nl.as8.vibed.supernova.core.LetterLabels.ON else game.scaffoldFor(card),
-        range = range,
+        range = rangeFor(card),
         marks = marks,
         onKey = { midi ->
             if (last == null) {
@@ -248,13 +249,12 @@ fun LessonView(
             ) {
                 if (answer != null) FeedbackPanel(answer, onContinue)
             }
-            Spacer(Modifier.height(10.dp))
-            Piano(
+            Spacer(Modifier.height(8.dp))
+            // One fixed window per clef: no scrolling, it only slides when the clef changes.
+            LessonKeyboard(
                 range.first, range.second,
-                Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 4.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)),
+                Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 4.dp),
                 labels = labels, marks = marks, enabled = answer == null, onKey = onKey,
-                // Answers are white keys only for now; centre on the clef's own region.
-                centerOn = if (card.clef == Clef.TREBLE) Pitch.parse("B4") else Pitch.parse("D3"),
             )
         }
     }
@@ -311,11 +311,10 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
                 color = Nova.text, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Start,
             )
             Spacer(Modifier.height(10.dp))
-            Piano(
+            LessonKeyboard(
                 range.first, range.second,
-                Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 6.dp),
+                Modifier.fillMaxWidth().height(172.dp).padding(horizontal = 6.dp),
                 labels = true, marks = mapOf(card.pitch.midi to KeyMark.right), onKey = onKeySound,
-                centerOn = card.pitch,
             )
             Spacer(Modifier.height(12.dp))
             ChunkyButton("Got it", onNext, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep)

@@ -44,7 +44,7 @@ The research behind this is thin for note reading specifically: there is no agre
 - **Speed round**: 60 seconds, with a personal record. It counts for the streak from 10 right answers.
 - **Daily reminder**: only on days you haven't practised. After 3 reminders in a row that you didn't react to (by opening the app), it stops, and the next time you open the app it asks whether to turn reminders back on. If Android's notification permission is refused, the reminder switches itself off.
 
-The piano shows whole octaves (C to C) around the lesson's notes, with keys at least 40 dp wide; wider ranges scroll, and each clef has its own home position. Black keys aren't answers yet, so a tap on one counts for the white key underneath. The app is portrait-only.
+The piano never scrolls: each clef gets one fixed window of 11–15 keys for the whole lesson (two fixed windows if its notes span more), and it only slides when the clef changes. A thin strip above it shows where that window sits on the full keyboard. Black keys aren't answers yet, so a tap on one counts for the white key underneath. The app is portrait-only.
 
 ## Where to change things
 

@@ -24,7 +24,6 @@ import nl.as8.vibed.supernova.ui.ResultScreen
 import nl.as8.vibed.supernova.ui.SettingsScreen
 import nl.as8.vibed.supernova.ui.SupernovaTheme
 import nl.as8.vibed.supernova.ui.HomeScreen
-import nl.as8.vibed.supernova.ui.keyboardRange
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,7 +64,8 @@ class ScreenshotTest {
     }
 
     private fun lesson(name: String, card: NoteCard, answer: Answer?, kind: LessonKind = LessonKind.LESSON, scaffold: Boolean = true) {
-        val range = keyboardRange(Curriculum.notesUpTo("bass").filter { it.clef == card.clef } + card)
+        val range = nl.as8.vibed.supernova.core.KeyboardWindows(Curriculum.notesUpTo("bass") + card).forCard(card)
+            .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }
         val marks = when {
             answer == null -> emptyMap()
             answer.correct -> mapOf(answer.givenMidi to KeyMark.right)
@@ -94,7 +94,8 @@ class ScreenshotTest {
 
     @Test fun intro() = shoot("04-intro-treble-g") {
         val card = NoteCard.treble("G4")
-        IntroView(card, 0, 2, keyboardRange(listOf(card, NoteCard.bass("F3"))), {}, {})
+        IntroView(card, 0, 3, nl.as8.vibed.supernova.core.KeyboardWindows(Curriculum.stages[0].newNotes).forCard(card)
+            .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }, {}, {})
     }
 
     @Test fun question() = lesson("05-lesson-question", NoteCard.treble("A4"), null)
