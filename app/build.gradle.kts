@@ -92,7 +92,10 @@ dependencies {
 // download can fail on CI. Let Gradle fetch it (cached like any dependency) and run offline.
 // The "i7" suffix must match the Robolectric version above (see its DefaultSdkProvider).
 val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
-dependencies { robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+dependencies {
+    robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") // SDK 34
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") // SDK 35
+}
 val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
 val copyRobolectricJars = tasks.register<Copy>("copyRobolectricJars") {
     from(robolectricSdk)
@@ -101,5 +104,6 @@ val copyRobolectricJars = tasks.register<Copy>("copyRobolectricJars") {
 tasks.withType<Test>().configureEach {
     dependsOn(copyRobolectricJars)
     systemProperty("robolectric.offline", "true")
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
 }
