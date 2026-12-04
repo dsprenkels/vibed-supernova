@@ -17,6 +17,8 @@ object Codec {
         kv("rEnabled", s.reminder.enabled); kv("rHour", s.reminder.hour); kv("rMinute", s.reminder.minute)
         kv("rIgnored", s.reminder.ignoredInARow); kv("rPaused", s.reminder.pausedForIgnoring)
         kv("selectedStage", s.selectedStage)
+        kv("practiceClef", s.practiceClef?.code)
+        s.resume?.let { r -> kv("resume", r.stageId + ";" + r.done + ";" + r.questions.joinToString("|") { it.id }) }
         for ((id, n) in s.stageLessons) kv("stage", "$id,$n")
         for ((id, m) in s.memory) kv("note", "$id,${m.box},${m.dueAt},${m.seen},${m.correct},${m.avgMs},${m.lastLesson}")
     }
@@ -62,6 +64,14 @@ object Codec {
                 ignoredInARow = int("rIgnored", 0), pausedForIgnoring = bool("rPaused", false),
             ),
             selectedStage = single["selectedStage"]?.ifEmpty { null },
+            resume = single["resume"]?.let { v ->
+                runCatching {
+                    val (id, done, qs) = v.split(";")
+                    Curriculum.stage(id) // validate
+                    ResumeLesson(id, qs.split("|").filter { it.isNotEmpty() }.map { NoteCard.parse(it) }, done.toInt())
+                }.getOrNull()
+            },
+            practiceClef = single["practiceClef"]?.let { c -> Clef.entries.firstOrNull { it.code == c } },
         )
     }
 }

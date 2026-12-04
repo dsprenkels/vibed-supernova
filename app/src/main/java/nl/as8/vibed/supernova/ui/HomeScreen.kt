@@ -39,9 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import nl.as8.vibed.supernova.core.Clef
 import nl.as8.vibed.supernova.core.Curriculum
 import nl.as8.vibed.supernova.core.GameState
 import nl.as8.vibed.supernova.core.Levels
+import nl.as8.vibed.supernova.core.Planner
 import nl.as8.vibed.supernova.core.Progress
 import nl.as8.vibed.supernova.core.Stage
 import nl.as8.vibed.supernova.core.StageKind
@@ -61,8 +63,11 @@ fun HomeScreen(
     onReview: () -> Unit,
     onSpeed: () -> Unit,
     onSettings: () -> Unit,
+    onTestOut: (Stage) -> Unit = {},
+    onPracticeClef: (Clef?) -> Unit = {},
 ) {
-    val current = Progress.current(s)
+    // The stage in the panel: may be a locked one you tapped to skip ahead to.
+    val current = Progress.selected(s)
     val frontier = Progress.frontier(s)
     val hearts = s.heartsNow(now)
     SpaceBackground {
@@ -79,12 +84,16 @@ fun HomeScreen(
                         i, stage, s,
                         selected = stage.id == current.id,
                         isFrontier = stage.id == frontier.id,
-                        onClick = { if (Progress.isUnlocked(s, stage)) onSelect(stage) },
+                        onClick = { if (stage.kind == StageKind.NOTES) onSelect(stage) },
                     )
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }
-            StagePanel(current, s, hearts, now, onStart = { onStart(current) }, onReview = onReview, onSpeed = onSpeed)
+            if (Progress.canTestOut(s, current)) {
+                TestOutPanel(current, onTestOut = { onTestOut(current) }, onBack = { onSelect(Progress.current(s)) })
+            } else {
+                StagePanel(current, s, hearts, now, onStart = { onStart(current) }, onReview = onReview, onSpeed = onSpeed, onPracticeClef = onPracticeClef)
+            }
         }
     }
 }
@@ -208,7 +217,7 @@ private fun StageNode(i: Int, stage: Stage, unlocked: Boolean, stars: Int, selec
             }
         }
         Box(
-            Modifier.size(NODE).clickable(enabled = unlocked && !soon, onClick = onClick),
+            Modifier.size(NODE).clickable(enabled = !soon, onClick = onClick),
         ) {
             Box(Modifier.size(NODE).offset(y = 5.dp).clip(CircleShape).background(lip))
             Box(
@@ -241,8 +250,39 @@ private fun StarRow(stars: Int, unlocked: Boolean) {
     }
 }
 
+/** Shown when you tap a locked stage: skip ahead by passing a short test. */
 @Composable
-private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onStart: () -> Unit, onReview: () -> Unit, onSpeed: () -> Unit) {
+private fun TestOutPanel(stage: Stage, onTestOut: () -> Unit, onBack: () -> Unit) {
+    val skipped = Planner.testOutNotes(stage).size
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(Nova.panel)
+            .border(2.dp, Nova.outline.copy(alpha = 0.7f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SectionTitle("Stage ${Curriculum.indexOf(stage.id) + 1} · locked")
+                Text(stage.title, color = Nova.text, style = TextStyle(fontWeight = FontWeight.Black, fontSize = 22.sp))
+            }
+            GameIcon(Icon.LOCK, size = 28.dp)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Already know the $skipped notes before this? Pass a ${minOf(Planner.TEST_OUT_SIZE, skipped)}-note test " +
+                "with at most ${Planner.TEST_OUT_MISTAKES} mistakes to jump here. No hearts needed.",
+            color = Nova.textDim, fontSize = 14.sp, lineHeight = 19.sp,
+        )
+        Spacer(Modifier.height(14.dp))
+        ChunkyButton("Skip ahead", onTestOut, Modifier.fillMaxWidth(), color = Nova.gold, lip = Nova.goldDark, textColor = Nova.spaceDeep, icon = Icon.BOLT)
+        Spacer(Modifier.height(10.dp))
+        ChunkyButton("Back to my stage", onBack, Modifier.fillMaxWidth(), color = Nova.panelHi, lip = Nova.panelLo, height = 46.dp)
+    }
+}
+
+@Composable
+private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onStart: () -> Unit, onReview: () -> Unit, onSpeed: () -> Unit, onPracticeClef: (Clef?) -> Unit) {
     val frac = Progress.fraction(s, stage)
     Column(
         Modifier.fillMaxWidth()
@@ -262,8 +302,12 @@ private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onSta
         GameProgress(frac.toFloat(), Modifier.fillMaxWidth(), height = 12.dp,
             brush = Brush.horizontalGradient(listOf(Nova.pink, Nova.orange)))
         Spacer(Modifier.height(14.dp))
+        val resume = s.resume?.takeIf { it.stageId == stage.id }
         if (hearts > 0) {
-            ChunkyButton("Start lesson", onStart, Modifier.fillMaxWidth(), icon = Icon.PLAY)
+            ChunkyButton(
+                if (resume != null) "Continue lesson · ${resume.questions.size} left" else "Start lesson",
+                onStart, Modifier.fillMaxWidth(), icon = Icon.PLAY,
+            )
         } else {
             val mins = ((s.nextHeartAt(now) ?: now) - now + 59_999) / 60_000
             ChunkyButton("Out of hearts · $mins min", {}, Modifier.fillMaxWidth(), enabled = false, icon = Icon.HEART)
@@ -271,9 +315,36 @@ private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onSta
         Spacer(Modifier.height(10.dp))
         // Practice and speed rounds use notes you have met, so they open after the first lesson.
         val started = s.memory.isNotEmpty()
+        if (started) {
+            ClefPicker(s.practiceClef, onPracticeClef)
+            Spacer(Modifier.height(8.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ChunkyButton("Practice", onReview, Modifier.weight(1f), color = Nova.violet, lip = Nova.violetDark, height = 46.dp, icon = Icon.HEART, enabled = started)
             ChunkyButton("Speed", onSpeed, Modifier.weight(1f), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep, height = 46.dp, icon = Icon.BOLT, enabled = started)
+        }
+    }
+}
+
+/** Which clef Practice and Speed use. */
+@Composable
+private fun ClefPicker(value: Clef?, onPick: (Clef?) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("PRACTISE", color = Nova.textDim, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.width(10.dp))
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Nova.panelLo).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            for ((v, label) in listOf(null to "Both", Clef.TREBLE to "Treble", Clef.BASS to "Bass")) {
+                val on = v == value
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(if (on) Nova.violet else Color.Transparent)
+                        .clickable { onPick(v) }.padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, color = if (on) Color.White else Nova.textDim, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
+            }
         }
     }
 }
