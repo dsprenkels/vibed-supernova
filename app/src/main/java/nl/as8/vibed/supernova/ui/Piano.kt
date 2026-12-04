@@ -2,18 +2,13 @@ package nl.as8.vibed.supernova.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +25,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -74,9 +68,8 @@ private class KeyLayout(val low: Pitch, val count: Int, val keyW: Float, val hei
 }
 
 /**
- * An on-screen piano from [low] to [high] (both white keys). Tapping a key calls [onKey]
- * with its MIDI number. When the keys would get narrower than [minKeyWidth] the keyboard
- * scrolls sideways instead.
+ * An on-screen piano from [low] to [high] (both white keys), always fitting the width it
+ * gets: it never scrolls. Tapping a key calls [onKey] with its MIDI number.
  */
 @Composable
 fun Piano(
@@ -86,54 +79,32 @@ fun Piano(
     labels: Boolean = false,
     marks: Map<Int, Color> = emptyMap(),
     enabled: Boolean = true,
-    minKeyWidth: androidx.compose.ui.unit.Dp = 40.dp,
     /** Tappable black keys. Off while every answer is a white key. */
     blackKeys: Boolean = false,
-    /** When the keyboard scrolls, keep this key in the middle (changes only per clef, so it gives nothing away). */
-    centerOn: Pitch? = null,
     onKey: (Int) -> Unit = {},
 ) {
     val count = high.diatonic - low.diatonic + 1
     val measurer = rememberTextMeasurer()
     var pressed by remember { mutableStateOf<Int?>(null) }
-    BoxWithConstraints(modifier) {
-        val density = LocalDensity.current
-        val fitW = constraints.maxWidth.toFloat() / count
-        val minW = with(density) { minKeyWidth.toPx() }
-        val scrolls = fitW < minW
-        val keyW = if (scrolls) minW else fitW
-        val totalW = with(density) { (keyW * count).toDp() }
-        val scroll = rememberScrollState()
-        LaunchedEffect(low, high, scrolls, centerOn) {
-            if (!scrolls) return@LaunchedEffect
-            val target = if (centerOn == null) scroll.maxValue / 2 else {
-                val i = centerOn.diatonic - low.diatonic
-                ((i + 0.5f) * keyW - constraints.maxWidth / 2f).toInt().coerceIn(0, scroll.maxValue)
-            }
-            if (scroll.value == 0 && target != 0) scroll.scrollTo(target) else scroll.animateScrollTo(target)
-        }
-        val canvasMod = if (scrolls) Modifier.horizontalScroll(scroll, enabled = enabled) else Modifier
-        Canvas(
-            canvasMod
-                .width(totalW)
-                .fillMaxHeight()
-                .pointerInput(low, high, keyW, enabled, blackKeys) {
-                    val layout = KeyLayout(low, count, keyW, size.height.toFloat(), blackKeys)
-                    detectTapGestures(
-                        onPress = { o ->
-                            if (enabled) {
-                                pressed = layout.hit(o)
-                                tryAwaitRelease()
-                                pressed = null
-                            }
-                        },
-                        onTap = { o -> if (enabled) layout.hit(o)?.let(onKey) },
-                    )
-                },
-        ) {
-            val layout = KeyLayout(low, count, keyW, size.height)
-            drawKeys(layout, labels, marks, pressed, measurer)
-        }
+    Canvas(
+        modifier
+            .fillMaxHeight()
+            .pointerInput(low, high, enabled, blackKeys) {
+                val layout = KeyLayout(low, count, size.width.toFloat() / count, size.height.toFloat(), blackKeys)
+                detectTapGestures(
+                    onPress = { o ->
+                        if (enabled) {
+                            pressed = layout.hit(o)
+                            tryAwaitRelease()
+                            pressed = null
+                        }
+                    },
+                    onTap = { o -> if (enabled) layout.hit(o)?.let(onKey) },
+                )
+            },
+    ) {
+        val layout = KeyLayout(low, count, size.width / count, size.height)
+        drawKeys(layout, labels, marks, pressed, measurer)
     }
 }
 
@@ -225,7 +196,7 @@ fun LessonKeyboard(
         ) { (lo, hi) ->
             Piano(
                 Pitch(lo), Pitch(hi), Modifier.fillMaxWidth().fillMaxHeight(),
-                labels = labels, marks = marks, enabled = enabled, minKeyWidth = 20.dp, onKey = onKey,
+                labels = labels, marks = marks, enabled = enabled, onKey = onKey,
             )
         }
     }
