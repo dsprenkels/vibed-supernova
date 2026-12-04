@@ -18,6 +18,7 @@ object Codec {
         kv("rIgnored", s.reminder.ignoredInARow); kv("rPaused", s.reminder.pausedForIgnoring)
         kv("selectedStage", s.selectedStage)
         kv("practiceClef", s.practiceClef?.code)
+        kv("unlockedUpTo", s.unlockedUpTo); kv("sessionNo", s.sessionNo)
         s.resume?.let { r -> kv("resume", r.stageId + ";" + r.done + ";" + r.questions.joinToString("|") { it.id }) }
         for ((id, n) in s.stageLessons) kv("stage", "$id,$n")
         for ((id, m) in s.memory) kv("note", "$id,${m.box},${m.dueAt},${m.seen},${m.correct},${m.avgMs},${m.lastLesson}")
@@ -71,6 +72,7 @@ object Codec {
                     ResumeLesson(id, qs.split("|").filter { it.isNotEmpty() }.map { NoteCard.parse(it) }, done.toInt())
                 }.getOrNull()
             },
+            unlockedUpTo = int("unlockedUpTo", 0), sessionNo = int("sessionNo", int("lessonsDone", 0)),
             practiceClef = single["practiceClef"]?.let { c -> Clef.entries.firstOrNull { it.code == c } },
         )
     }

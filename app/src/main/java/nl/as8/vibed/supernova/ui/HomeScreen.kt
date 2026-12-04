@@ -121,7 +121,7 @@ private fun TopStats(s: GameState, now: Long, today: Long, onSettings: () -> Uni
             StatPill(Icon.FLAME, "$streak", Nova.orange, dim = !s.practisedOn(today))
             StatPill(Icon.BOLT, "${s.xp}", Nova.gold)
             StatPill(Icon.HEART, "${s.heartsNow(now)}", Nova.red)
-            Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
                 GameIcon(Icon.GEAR, size = 24.dp)
             }
         }
@@ -271,7 +271,7 @@ private fun TestOutPanel(stage: Stage, onTestOut: () -> Unit, onBack: () -> Unit
         Spacer(Modifier.height(6.dp))
         Text(
             "Already know the $skipped notes before this? Pass a ${minOf(Planner.TEST_OUT_SIZE, skipped)}-note test " +
-                "with at most ${Planner.TEST_OUT_MISTAKES} mistakes to jump here. No hearts needed.",
+                "with at most ${Planner.testOutMistakes(minOf(Planner.TEST_OUT_SIZE, skipped))} mistakes to jump here. No hearts needed.",
             color = Nova.textDim, fontSize = 14.sp, lineHeight = 19.sp,
         )
         Spacer(Modifier.height(14.dp))
@@ -341,7 +341,7 @@ private fun ClefPicker(value: Clef?, onPick: (Clef?) -> Unit) {
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
                         .background(if (on) Nova.violet else Color.Transparent)
-                        .clickable { onPick(v) }.padding(vertical = 7.dp),
+                        .clickable { onPick(v) }.padding(vertical = 11.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(label, color = if (on) Color.White else Nova.textDim, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
             }

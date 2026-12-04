@@ -10,7 +10,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,9 +55,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         store = Store(this)
-        // Opening the app counts as reacting to the reminder.
-        store.update { it.copy(reminder = Reminders.onAppOpened(it.reminder)) }
-        ReminderWorker.schedule(this)
         setContent { SupernovaTheme { App() } }
     }
 
@@ -59,15 +64,48 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun now() = System.currentTimeMillis()
+    /** Read by the home screen so it redraws when time passes. */
+    private var clock by mutableLongStateOf(System.currentTimeMillis())
     private fun today() = LocalDate.now().toEpochDay()
 
     @Composable
     private fun App() {
         var state by remember { mutableStateOf(store.load()) }
         var screen by remember { mutableStateOf<Screen>(Screen.Home) }
-        fun save(s: GameState) { state = s; store.save(s) }
+        // The reminder runs in the background and changes its own fields, so a save from
+        // the screen keeps those as stored unless the screen itself changed the reminder.
+        fun save(s: GameState) {
+            val merged = if (s.reminder == state.reminder) s.copy(reminder = store.load().reminder) else s
+            state = merged
+            store.save(merged)
+        }
 
-        val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        // Each time the app comes to the front: count it as reacting to the reminder,
+        // pick up changes made in the background, and plan the next reminder.
+        val owner = LocalLifecycleOwner.current
+        DisposableEffect(owner) {
+            val obs = LifecycleEventObserver { _, e ->
+                if (e == Lifecycle.Event.ON_RESUME) {
+                    val fresh = store.update { it.copy(reminder = Reminders.onAppOpened(it.reminder)) }
+                    state = state.copy(reminder = fresh.reminder)
+                    ReminderWorker.schedule(this@MainActivity)
+                    clock = now()
+                }
+            }
+            owner.lifecycle.addObserver(obs)
+            onDispose { owner.lifecycle.removeObserver(obs) }
+        }
+        // Hearts refill and days change while the map is open: refresh every 20 seconds.
+        LaunchedEffect(Unit) { while (true) { delay(20_000); clock = now() } }
+
+        val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                // Without permission nothing can be shown, so don't pretend reminders are on.
+                save(state.copy(reminder = Reminders.keepOff(state.reminder)))
+                ReminderWorker.schedule(this)
+                Toast.makeText(this, "Notifications are off for Supernova. Allow them in Android settings to get reminders.", Toast.LENGTH_LONG).show()
+            }
+        }
         fun setReminder(on: Boolean) {
             if (on && Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             save(state.copy(reminder = if (on) Reminders.reEnable(state.reminder) else Reminders.keepOff(state.reminder)))
@@ -116,7 +154,7 @@ class MainActivity : ComponentActivity() {
         when (val sc = screen) {
             Screen.Home -> {
                 HomeScreen(
-                    state, now(), today(),
+                    state, clock.let { now() }, today(),
                     onSelect = { save(state.copy(selectedStage = it.id)) },
                     onStart = { st -> Planner.resumePlan(state)?.takeIf { it.stageId == st.id }?.let { resume(it) } ?: start(LessonKind.LESSON, st) },
                     onReview = { start(LessonKind.REVIEW) },

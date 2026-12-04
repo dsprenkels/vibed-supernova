@@ -14,22 +14,32 @@ import kotlin.math.sin
  */
 class KeySound {
     private val rate = 44100
-    private val cache = HashMap<Int, ShortArray>()
-    private var track: AudioTrack? = null
+    private val cache = java.util.concurrent.ConcurrentHashMap<Int, ShortArray>()
+    /** Building a tone and starting audio happen off the main thread, so taps never stutter. */
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    /** A few recent tones keep ringing (no hard cut-off clicks); older ones are released. */
+    private val playing = ArrayDeque<AudioTrack>()
 
     fun play(midi: Int) {
+        worker.execute { runCatching { start(midi) } }
+    }
+
+    private fun start(midi: Int) {
         val pcm = cache.getOrPut(midi) { synth(midi) }
-        track?.runCatching { stop(); release() }
-        track = AudioTrack.Builder()
+        while (playing.size >= 3) playing.removeFirst().runCatching { stop(); release() }
+        playing.addLast(AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(pcm.size * 2)
             .build()
-            .also { it.write(pcm, 0, pcm.size); it.play() }
+            .also { it.write(pcm, 0, pcm.size); it.play() })
     }
 
-    fun release() { track?.runCatching { release() }; track = null }
+    fun release() {
+        worker.execute { while (playing.isNotEmpty()) playing.removeFirst().runCatching { release() } }
+        worker.shutdown()
+    }
 
     private fun synth(midi: Int): ShortArray {
         val f = 440.0 * 2.0.pow((midi - 69) / 12.0)

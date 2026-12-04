@@ -23,12 +23,14 @@ class GameTest {
         return Scoring.finish(s, session, at, at / DAY)
     }
 
-    @Test fun firstLessonIntroducesTwoLandmarks() {
+    @Test fun firstLessonIntroducesThreeLandmarks() {
         val plan = Planner.plan(GameState(), LessonKind.LESSON, null, now, Random(1))
-        assertEquals(listOf(NoteCard.treble("G4"), NoteCard.bass("F3")), plan.intro)
+        assertEquals(listOf(NoteCard.treble("G4"), NoteCard.bass("F3"), NoteCard.treble("C4")), plan.intro)
         assertEquals(Planner.LESSON_SIZE, plan.questions.size)
         assertTrue(plan.questions.all { it in plan.intro })
-        for (i in 1 until plan.questions.size) assertTrue("repeat at $i", plan.questions[i] != plan.questions[i - 1])
+        // Not a fixed pattern: the order differs between lessons.
+        val other = Planner.plan(GameState(), LessonKind.LESSON, null, now, Random(2))
+        assertTrue(plan.questions != other.questions)
     }
 
     @Test fun perfectLessonGivesXpStreakAndBoxes() {
@@ -152,5 +154,28 @@ class GameTest {
         assertEquals(s, Codec.decode(Codec.encode(s)))
         assertEquals(GameState(), Codec.decode(null))
         assertEquals(GameState(xp = 7), Codec.decode("xp=7\nnote=broken\nwhat=ever\n"))
+    }
+
+    @Test fun unlockingIsPermanent() {
+        var s = GameState()
+        repeat(8) { i -> s = play(s, seed = i, at = now + i * HOUR).state }
+        assertTrue(Progress.isUnlocked(s, Curriculum.stages[1]))
+        // A later mistake on a stage-1 note doesn't lock stage 2 again.
+        val g4 = NoteCard.treble("G4")
+        s = s.copy(memory = s.memory + (g4.id to s.mem(g4).copy(box = 1)))
+        assertTrue(Progress.isUnlocked(s, Curriculum.stages[1]))
+        assertEquals(s, Codec.decode(Codec.encode(s)))
+    }
+
+    @Test fun shortSpeedRoundDoesNotCountForStreak() {
+        val s = play(GameState()).state.copy(streak = 0, lastPracticeDay = -1)
+        val session = LessonSession(Planner.plan(s, LessonKind.SPEED, null, now, Random(1)), 5)
+        session.answer(session.current!!.pitch.midi, 500)
+        assertEquals(0, Scoring.finish(s, session, now, today).state.streak)
+    }
+
+    @Test fun heartsNeverNegative() {
+        val s = GameState(hearts = 0, heartsAt = now)
+        assertEquals(0, s.heartsNow(now - HOUR))
     }
 }
