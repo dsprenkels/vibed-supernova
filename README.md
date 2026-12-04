@@ -76,7 +76,7 @@ keyAlias=...
 keyPassword=...
 ```
 
-On GitHub the same values come from the repository secrets `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`. Keep the keystore. Updates must be signed with the same key or Android refuses to install them over the old version.
+On GitHub the same values come from the repository secrets `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`. Supernova has its own key (not Sanquin's); Amber keeps the backup. Keep the keystore. Updates must be signed with the same key or Android refuses to install them over the old version.
 
 ## Screenshots while developing
 
