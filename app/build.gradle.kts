@@ -97,13 +97,16 @@ dependencies {
     robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") // SDK 35
 }
 val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
-val copyRobolectricJars = tasks.register<Copy>("copyRobolectricJars") {
-    from(robolectricSdk)
-    into(robolectricJarDir)
-}
 tasks.withType<Test>().configureEach {
-    dependsOn(copyRobolectricJars)
+    val jars: FileCollection = robolectricSdk
+    val dir = robolectricJarDir.get().asFile
+    inputs.files(jars)
+    doFirst {
+        dir.mkdirs()
+        jars.files.forEach { it.copyTo(File(dir, it.name), overwrite = true) }
+        logger.lifecycle("Robolectric jars in $dir: ${dir.list()?.joinToString()}")
+    }
     systemProperty("robolectric.offline", "true")
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
-    systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+    systemProperty("robolectric.dependency.dir", dir.absolutePath)
 }
