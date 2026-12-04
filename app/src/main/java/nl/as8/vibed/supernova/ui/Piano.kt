@@ -79,7 +79,7 @@ fun Piano(
     labels: Boolean = false,
     marks: Map<Int, Color> = emptyMap(),
     enabled: Boolean = true,
-    minKeyWidth: androidx.compose.ui.unit.Dp = 30.dp,
+    minKeyWidth: androidx.compose.ui.unit.Dp = 27.dp,
     onKey: (Int) -> Unit = {},
 ) {
     val count = high.diatonic - low.diatonic + 1
@@ -144,10 +144,11 @@ private fun DrawScope.drawKeys(k: KeyLayout, labels: Boolean, marks: Map<Int, Co
             addRoundRect(RoundRect(Rect(Offset(x, 0f), Size(w, k.height - lip + sink)), CornerRadius.Zero, CornerRadius.Zero, CornerRadius(r), CornerRadius(r)))
         }
         drawPath(top, face)
-        if (labels || p.midi == 60) {
+        if (labels || p.letter == Letter.C) {
             val labelColor = if (mark != null) Color.White else Nova.inkSoft
             val baseY = k.height - lip + sink - k.keyW * 0.2f
-            if (labels) {
+            // C keys always show their octave, so you know where you are on a long keyboard.
+            if (labels || p.letter == Letter.C) {
                 val text = if (p.letter == Letter.C) "C${p.octave}" else p.letter.name
                 val fs = if (p.letter == Letter.C) k.keyW * 0.36f else k.keyW * 0.46f
                 val layout = measurer.measure(text, TextStyle(color = if (p.letter == Letter.C && mark == null) Nova.violet else labelColor, fontSize = (fs / density).sp, fontWeight = FontWeight.Black))
@@ -155,7 +156,7 @@ private fun DrawScope.drawKeys(k: KeyLayout, labels: Boolean, marks: Map<Int, Co
             }
             if (p.midi == 60) {
                 // Middle C always has a small orange dot, like a sticker on a real piano.
-                val dotY = if (labels) baseY - k.keyW * 0.75f else baseY - k.keyW * 0.2f
+                val dotY = baseY - k.keyW * 0.75f
                 drawCircle(Nova.orange, k.keyW * 0.11f, Offset(x + w / 2, dotY))
             }
         }

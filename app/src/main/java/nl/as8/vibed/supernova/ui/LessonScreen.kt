@@ -1,8 +1,11 @@
 package nl.as8.vibed.supernova.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -194,77 +197,79 @@ fun LessonView(
                     LessonKind.REVIEW -> StatPill(Icon.HEART, "+1", Nova.violet)
                 }
             }
-            // Prompt line
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Prompt line, which turns into praise after a right answer.
+            Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                val ok = answer?.correct == true
                 Text(
-                    when (kind) { LessonKind.SPEED -> "Speed round"; LessonKind.REVIEW -> "Practice"; else -> "Play this note" },
-                    color = Nova.text, fontWeight = FontWeight.Black, fontSize = 22.sp,
+                    when {
+                        ok -> praise
+                        answer != null && isSpeed -> "It was ${card.pitch.name}"
+                        kind == LessonKind.SPEED -> "Speed round"
+                        kind == LessonKind.REVIEW -> "Practice"
+                        else -> "Play this note"
+                    },
+                    color = when { ok -> Nova.teal; answer != null -> Nova.red; else -> Nova.text },
+                    fontWeight = FontWeight.Black, fontSize = 22.sp,
                 )
+                if (ok && answer!!.ms <= 2500 && !isSpeed) {
+                    Spacer(Modifier.width(8.dp))
+                    StatPill(Icon.BOLT, "fast", Nova.gold)
+                }
                 Grow()
                 if (isSpeed) {
                     StatPill(Icon.STAR, "$score", Nova.gold)
                 } else if (combo >= 3) {
-                    StatPill(Icon.FLAME, "$combo in a row", Nova.orange)
+                    StatPill(Icon.FLAME, "$combo", Nova.orange)
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             val look = when { answer == null -> NoteLook.PLAIN; answer.correct -> NoteLook.RIGHT; else -> NoteLook.WRONG }
             GrandStaff(
                 card,
-                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp),
                 look = look,
                 ghost = if (answer != null && !answer.correct) ghostFor(card, answer.givenMidi) else null,
                 scaffold = scaffold,
                 noteLabel = if (answer != null && !isSpeed) card.pitch.name else null,
             )
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(232.dp)) {
-                Piano(
-                    range.first, range.second,
-                    Modifier.fillMaxSize().padding(horizontal = 6.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)),
-                    labels = labels, marks = marks, enabled = answer == null, onKey = onKey,
-                )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = answer != null && !isSpeed,
-                    enter = slideInVertically { it } + fadeIn(),
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                ) {
-                    if (answer != null) FeedbackPanel(answer, praise, onContinue)
-                }
+            // After a mistake the explanation slides in between the staff and the keys,
+            // so both stay visible.
+            AnimatedVisibility(
+                visible = answer != null && !answer.correct && !isSpeed,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                if (answer != null) FeedbackPanel(answer, onContinue)
             }
+            Spacer(Modifier.height(10.dp))
+            Piano(
+                range.first, range.second,
+                Modifier.fillMaxWidth().height(210.dp).padding(horizontal = 6.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)),
+                labels = labels, marks = marks, enabled = answer == null, onKey = onKey,
+            )
         }
     }
 }
 
 @Composable
-private fun FeedbackPanel(answer: Answer, praise: String, onContinue: () -> Unit) {
-    val ok = answer.correct
+private fun FeedbackPanel(answer: Answer, onContinue: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .background(if (ok) Color(0xFF103D35) else Color(0xFF45172A))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF45172A))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                GameIcon(if (ok) Icon.CHECK else Icon.CLOSE, size = 22.dp, tint = if (ok) Nova.tealDark else Nova.redDark)
+            Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                GameIcon(Icon.CLOSE, size = 18.dp, tint = Nova.redDark)
             }
             Spacer(Modifier.width(10.dp))
-            Text(
-                if (ok) praise else "It was ${answer.card.pitch.name}",
-                color = if (ok) Nova.teal else Nova.red, fontWeight = FontWeight.Black, fontSize = 22.sp,
-            )
-            if (ok && answer.ms <= 2500) {
-                Grow()
-                StatPill(Icon.BOLT, "fast", Nova.gold)
-            }
+            Text("It was ${answer.card.pitch.name}", color = Nova.red, fontWeight = FontWeight.Black, fontSize = 20.sp)
         }
-        if (!ok) {
-            Spacer(Modifier.height(6.dp))
-            Text(landmarkHint(answer.card), color = Nova.text, fontSize = 15.sp, lineHeight = 20.sp)
-            Spacer(Modifier.height(12.dp))
-            ChunkyButton("Continue", onContinue, Modifier.fillMaxWidth(), color = Nova.red, lip = Nova.redDark)
-        }
+        Spacer(Modifier.height(4.dp))
+        Text(landmarkHint(answer.card), color = Nova.text, fontSize = 15.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(10.dp))
+        ChunkyButton("Continue", onContinue, Modifier.fillMaxWidth(), color = Nova.red, lip = Nova.redDark, height = 46.dp)
     }
 }
 

@@ -58,7 +58,7 @@ fun GrandStaff(
                     val y = g.y(clef, pos)
                     val style = TextStyle(color = Nova.violet, fontSize = (g.sp * 0.62f / density).sp, fontWeight = FontWeight.Black)
                     val layout = measurer.measure(label, style)
-                    val x = g.right - layout.size.width - g.sp * 0.25f
+                    val x = g.right - layout.size.width - g.sp * 0.9f
                     drawRoundRect(Color.White, Offset(x - g.sp * 0.18f, y - layout.size.height / 2f), Size(layout.size.width + g.sp * 0.36f, layout.size.height.toFloat()), androidx.compose.ui.geometry.CornerRadius(g.sp * 0.3f))
                     drawText(layout, topLeft = Offset(x, y - layout.size.height / 2f))
                 }
@@ -78,7 +78,7 @@ fun GrandStaff(
                     val style = TextStyle(color = if (look == NoteLook.RIGHT) Nova.tealDark else Nova.pinkDark, fontSize = (g.sp * 0.95f / density).sp, fontWeight = FontWeight.Black)
                     val layout = measurer.measure(noteLabel, style)
                     val y = g.y(card.clef, card.position)
-                    drawText(layout, topLeft = Offset(g.noteX - g.sp * 1.1f - layout.size.width, y - layout.size.height / 2f))
+                    drawText(layout, topLeft = Offset(g.noteX - g.sp * 1.6f - layout.size.width, y - layout.size.height / 2f))
                 }
             }
         }
@@ -95,7 +95,7 @@ private val LANDMARK_TAGS = listOf(
 /** Sizes, in pixels. One staff space = [sp]; y grows downwards. */
 class StaffGeometry(val width: Float, val height: Float) {
     /** Spaces: 4 headroom, 4 treble, 5 between, 4 bass, 4 footroom. */
-    val sp = minOf(height / 21.5f, width / 13f)
+    val sp = minOf(height / 22.2f, width / 13f)
     val top = (height - sp * 21f) / 2f
     val trebleTopY = top + 4 * sp
     val trebleBottomY = trebleTopY + 4 * sp

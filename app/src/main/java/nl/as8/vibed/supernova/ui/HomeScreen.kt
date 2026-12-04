@@ -46,9 +46,9 @@ import nl.as8.vibed.supernova.core.Progress
 import nl.as8.vibed.supernova.core.Stage
 import nl.as8.vibed.supernova.core.StageKind
 
-private val ROW_H = 118.dp
+private val ROW_H = 132.dp
 private val NODE = 74.dp
-private val WAVE = floatArrayOf(0f, 0.55f, 0.9f, 0.55f, 0f, -0.55f, -0.9f, -0.55f)
+private val WAVE = floatArrayOf(-0.15f, 0.45f, 0.85f, 0.45f, -0.15f, -0.75f, -0.95f, -0.75f)
 private fun waveX(i: Int) = WAVE[i % WAVE.size]
 
 @Composable
@@ -144,15 +144,15 @@ private fun MapRow(i: Int, stage: Stage, s: GameState, selected: Boolean, isFron
     val unlocked = Progress.isUnlocked(s, stage)
     val stars = Progress.stars(s, stage)
     val soon = stage.kind == StageKind.COMING_SOON
-    val amp = 82.dp
+    val amp = 88.dp
     Box(Modifier.fillMaxWidth().height(ROW_H)) {
         // Dotted trail to the next stop.
         if (i < Curriculum.stages.size - 1) {
             val next = Curriculum.stages[i + 1]
             val lit = Progress.isUnlocked(s, next)
             Canvas(Modifier.fillMaxSize()) {
-                val a = Offset(size.width / 2 + waveX(i) * amp.toPx(), NODE.toPx() / 2 + 6.dp.toPx())
-                val b = Offset(size.width / 2 + waveX(i + 1) * amp.toPx(), a.y + ROW_H.toPx())
+                val a = Offset(size.width / 2 + waveX(i) * amp.toPx(), NODE.toPx() + 40.dp.toPx())
+                val b = Offset(size.width / 2 + waveX(i + 1) * amp.toPx(), ROW_H.toPx() + 6.dp.toPx())
                 drawLine(
                     if (lit) Nova.gold.copy(alpha = 0.8f) else Nova.outline, a, b, 6.dp.toPx(),
                     cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 14.dp.toPx())),
@@ -170,11 +170,11 @@ private fun MapRow(i: Int, stage: Stage, s: GameState, selected: Boolean, isFron
             if (!soon) StarRow(stars, unlocked)
         }
         // Label on the side with more room.
-        val labelLeft = waveX(i) > 0.1f
+        val labelLeft = waveX(i) > 0f
         Column(
             Modifier
                 .align(if (labelLeft) Alignment.TopStart else Alignment.TopEnd)
-                .padding(top = 18.dp, start = 16.dp, end = 16.dp)
+                .padding(top = 22.dp, start = 18.dp, end = 18.dp)
                 .width(132.dp),
             horizontalAlignment = if (labelLeft) Alignment.End else Alignment.Start,
         ) {
@@ -269,9 +269,11 @@ private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onSta
             ChunkyButton("Out of hearts · $mins min", {}, Modifier.fillMaxWidth(), enabled = false, icon = Icon.HEART)
         }
         Spacer(Modifier.height(10.dp))
+        // Practice and speed rounds use notes you have met, so they open after the first lesson.
+        val started = s.memory.isNotEmpty()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ChunkyButton("Practice", onReview, Modifier.weight(1f), color = Nova.violet, lip = Nova.violetDark, height = 46.dp, icon = Icon.HEART)
-            ChunkyButton("Speed", onSpeed, Modifier.weight(1f), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep, height = 46.dp, icon = Icon.BOLT)
+            ChunkyButton("Practice", onReview, Modifier.weight(1f), color = Nova.violet, lip = Nova.violetDark, height = 46.dp, icon = Icon.HEART, enabled = started)
+            ChunkyButton("Speed", onSpeed, Modifier.weight(1f), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep, height = 46.dp, icon = Icon.BOLT, enabled = started)
         }
     }
 }

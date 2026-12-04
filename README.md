@@ -1,3 +1,87 @@
 # Supernova
 
-An Android app for learning to read notes on the grand staff. Work in progress.
+Repository: vibed-supernova (a personal, vibe-coded project).
+
+An Android game for learning to read notes on the grand staff, named after Nova, whose piano it's for. You see a note on the treble or bass staff and tap the key on an on-screen piano. It starts with a few landmark notes, works through both staves, and ends with three ledger lines above and below each staff.
+
+It trains **staff → key** directly. Letters on the keys are optional and fade out as you learn each note.
+
+## Using it
+
+1. Install the APK from the repository's newest release (`v0.1.<build>`). With Obtainium, add this repo as a GitHub source and give Obtainium a GitHub token that can read it, because the repo is private.
+2. Tap **Start lesson**. New notes get an intro card first. A lesson is about 20 notes, 2–3 minutes.
+3. **Practice** reviews your weakest and overdue notes, costs no hearts and earns one back. **Speed** is a 60-second round.
+4. In **Settings** (the gear): letters on keys (fade out, always, never), key sound, daily goal, and the daily reminder.
+
+## How it teaches
+
+The method uses well-established learning principles. Here is where each one shows up:
+
+| Principle | In the app |
+|---|---|
+| **Landmark reading** | Stage 1 teaches the clef notes (treble G, bass F, middle C), then the Cs. Every other note is introduced, and explained after a mistake, as "one step up from Treble G" or "a skip down from Bass F". You learn to read by distance from a landmark, not by counting lines. |
+| **Retrieval practice** | Every question makes you recall the key yourself. Intro cards are the only place a note is shown with its answer. |
+| **Spacing** | Each note has a spaced-repetition box (Leitner). A box moves up at most once per lesson, and higher boxes come back after 1, 3, 7, 16 and 35 days. Due notes are mixed into lessons and Practice. |
+| **Interleaving** | From stage 2 on, about a third of each lesson is earlier notes. Mix stages ("Grand staff mix", "Supernova") mix both clefs. |
+| **Immediate, informative feedback** | A wrong answer shows the right key in green, your key in red, a faint red note where your key would be on the staff, the note's name, and the landmark hint. The note then comes back 3 and 9 questions later. |
+| **Mastery-based progression** | A note counts as learned when you get it right on the first try, and quickly, in two separate lessons. A stage is done (1 star) when all its notes are learned. Stars 2 and 3 need boxes 4 and 5. The next stage unlocks after 1 star. |
+| **Desirable difficulty (≈ 80–90%)** | The number of new notes per lesson depends on your recent first-try accuracy: 2 above 90%, 1 above 80%, none below. |
+| **Fluency, not just accuracy** | A right answer only moves a note's box up if it was fast enough (4 s for new notes, 3 s, then 2 s), so reading becomes automatic. Speed rounds train this directly. |
+| **Fading scaffolds** | In "Fade out" mode, letters on the keys and small landmark tags on the staff show for a note only until it is learned. |
+
+The research behind this is thin for note reading specifically: there is no agreed best method, and pattern/landmark reading is mostly teaching practice. Spacing and retrieval practice are well supported in general (e.g. Cepeda et al. 2006).
+
+## Game elements
+
+- **XP**: 1 per right answer, +1 if fast (≤ 2.5 s), +10 for finishing a lesson, +5 for a perfect one. Levels at 50, 150, 300, 500, … XP.
+- **Daily goal**: 10, 30 or 50 XP.
+- **Streak**: days in a row with at least one finished lesson.
+- **Hearts**: 5. A mistake in a lesson costs one, at 0 the lesson ends. One heart comes back every 30 minutes, or finish a Practice round.
+- **Level map**: 11 stages, with Sharps and flats, Key signatures, Chords and Chords in a key shown as coming later.
+- **Speed round**: 60 seconds, with a personal record.
+- **Daily reminder**: only on days you haven't practised. After 3 reminders in a row that you didn't react to (by opening the app), it stops, and the next time you open the app it asks whether to turn reminders back on.
+
+## Where to change things
+
+| What | File |
+|---|---|
+| Notes, landmarks, stages, hint wording | `core/src/main/kotlin/.../core/Curriculum.kt` |
+| Pitches, clefs, staff positions, ledger lines | `core/.../core/Music.kt` |
+| Spaced repetition, hearts, streak, levels, unlocking | `core/.../core/GameState.kt` |
+| Building a lesson, adaptive pace, XP, scoring | `core/.../core/Lesson.kt` |
+| Reminder rules | `core/.../core/Reminders.kt` |
+| Look and colours | `app/.../ui/Theme.kt`, `Components.kt`, `Icons.kt` |
+| Grand staff drawing | `app/.../ui/Staff.kt` (clef shapes in `Glyphs.kt`) |
+| On-screen piano | `app/.../ui/Piano.kt` |
+| Screens | `HomeScreen.kt`, `LessonScreen.kt`, `ResultScreen.kt`, `SettingsScreen.kt` |
+| Key sound | `app/.../Sound.kt` |
+| Reminder notification and timing | `app/.../ReminderWorker.kt` |
+
+`core` is plain Kotlin with no Android code, so its tests run anywhere: `gradle :core:test`. The `app` module is only included when an Android SDK is present (Android Studio or GitHub).
+
+Ready for later: `Pitch` already has sharps and flats, and MIDI numbers, so a USB MIDI keyboard can be added as another way to answer.
+
+## Building
+
+**On GitHub, the easy way:** every push runs the tests, renders screenshots of every screen and builds a signed APK. On `main` every build becomes its own release `v0.1.<build number>`, and the screenshots are published as the `screenshots` pre-release. On other branches the screenshots are a build artifact.
+
+**In Android Studio:** open this folder and press Run. A debug build is signed with your own debug key, so it installs as a separate app and can't update the release build.
+
+**Release signing (local):** create `keystore.properties` next to `settings.gradle.kts` (it is git-ignored):
+
+```
+storeFile=release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+On GitHub the same values come from the repository secrets `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`. Keep the keystore. Updates must be signed with the same key or Android refuses to install them over the old version.
+
+## Screenshots while developing
+
+`./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'` renders every screen (home, lesson states, ledger-line extremes, results, settings, the reminder dialog) to `app/build/outputs/roborazzi/`. Add a test to `ScreenshotTest.kt` for any new screen.
+
+## Credits
+
+Clef and brace shapes come from the Noto Music font (SIL Open Font License, see `LICENSE-NotoMusic-OFL.txt`).
