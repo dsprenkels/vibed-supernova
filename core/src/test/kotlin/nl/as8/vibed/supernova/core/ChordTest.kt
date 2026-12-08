@@ -33,7 +33,7 @@ class ChordTest {
         assertEquals(listOf("G", "D7", "C"), g.map { it.name })
         assertEquals("F♯ C D", g[1].played)
         assertEquals(listOf("B♭", "F7", "E♭"), Curriculum.stage("chordsBb").newNotes.map { it.chord!!.name }.distinct())
-        assertEquals("F7 (V7 in B♭ major)", Curriculum.stage("chordsBb").newNotes[3].chord!!.title)
+        assertEquals("F7 (V7 in B♭ major)", Curriculum.stage("chordsBb").newNotes[1].chord!!.title)
         assertEquals("C (1) D (2) E (3) F (4) G (5).", ChordHelp.numeralLadder(MajorKey.C))
     }
 
@@ -64,5 +64,30 @@ class ChordTest {
         // Chords and key signatures stay apart.
         assertTrue(Curriculum.mixPool(Curriculum.stage(Curriculum.KEY_MIX)).none { it.chord != null })
         assertTrue(PracticeNotes.of(PracticeNotes.Preset.CHORDS)!!.size == chordCards.size)
+    }
+
+    @Test fun allChordsArePlayedBeforeTheyAreNamedOrNumbered() {
+        val asks = Curriculum.stage("chordsC").newNotes.map { it.ask }
+        assertEquals(List(3) { ChordAsk.PLAY } + List(3) { ChordAsk.NAME } + List(3) { ChordAsk.NUMERAL }, asks)
+        assertEquals("C (I) · G7 (V7) · F (IV)", Curriculum.stage("chordsC").subtitle)
+    }
+
+    @Test fun oneIntroPerChordAndPerNewQuestion() {
+        val c = Curriculum.stage("chordsC").newNotes
+        assertEquals(listOf(c[1], c[2], c[3]), ChordHelp.shownIntro(listOf(c[1], c[2], c[3], c[4]), listOf(c[0])))
+        // Once naming has been met, a new chord's name card needs no intro.
+        assertEquals(listOf(c[6]), ChordHelp.shownIntro(listOf(c[5], c[6], c[7]), c.take(5)))
+    }
+
+    @Test fun hintsPointAtTheActualSlip() {
+        val d7 = Curriculum.stage("chordsG").newNotes[1] // F♯ C D
+        assertTrue(mistakeHint(d7, Pitch.parse("F2").midi).startsWith("You played F, but the key signature makes every F an F♯."))
+        assertTrue(mistakeHint(d7, Pitch.parse("D4").midi).startsWith("Right note, wrong octave"))
+        val g7 = Curriculum.stage("chordsC").newNotes[1]
+        val about = ChordHelp.about(g7.chord!!)
+        assertTrue(about, about.contains("the upper one, G, is the root") && about.contains("F is the 7th") && about.contains("From C E G: C→B, E→F, G stays."))
+        val iv = Curriculum.stage("chordsC").newNotes[2]
+        assertTrue(ChordHelp.about(iv.chord!!).contains("C stays, E→F, G→A"))
+        assertTrue(ChordHelp.about(Curriculum.stage("inversions").newNotes.first { it.chord!!.degree == Degree.V }.chord!!).contains("G7 without its 7th"))
     }
 }

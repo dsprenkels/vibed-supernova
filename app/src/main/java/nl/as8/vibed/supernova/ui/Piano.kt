@@ -39,6 +39,8 @@ import nl.as8.vibed.supernova.core.Pitch
 object KeyMark {
     val right = Nova.teal
     val wrong = Nova.red
+    /** A right key you didn't play (part of a chord). */
+    val missed = Nova.teal.copy(alpha = 0.4f)
     val hint = Nova.gold
 }
 

@@ -31,7 +31,7 @@ object Landmarks {
  * landmark instead of counting lines from the bottom.
  */
 fun landmarkHint(card: NoteCard): String {
-    if (card.chord != null) return ChordHelp.about(card.chord)
+    if (card.chord != null) return ChordHelp.intro(card)
     if (card.askKey) return keyNameHint(card.key!!)
     if (card.key != null) return keyNoteHint(card)
     if (card.pitch.accidental != 0) return accidentalHint(card)
@@ -184,7 +184,7 @@ object Curriculum {
         keyStage(MajorKey.G, t("F4", "F5", "B4") + b("F3", "D3")),
         chordStage(MajorKey.G, i = "G2 B2 D3", v7 = "F2 C3 D3", iv = "G2 C3 E3"),
         keyStage(MajorKey.F, t("B4", "E5") + b("B2", "B3", "A2")),
-        chordStage(MajorKey.F, i = "F2 A2 C3", v7 = "E2 B2 C3", iv = "F2 B2 D3"),
+        chordStage(MajorKey.F, i = "F3 A3 C4", v7 = "E3 B3 C4", iv = "F3 B3 D4"),
         inversionStage(),
         keyStage(MajorKey.D, t("F4", "C5", "A4") + b("F3", "C3", "G2")),
         chordStage(MajorKey.D, i = "D3 F3 A3", v7 = "C3 G3 A3", iv = "D3 G3 B3"),
@@ -213,8 +213,8 @@ object Curriculum {
     private fun notes(s: String) = s.split(" ").map { Pitch.parse(it) }
 
     /**
-     * A key's main chords in the left-hand position: for each of I, V7 and IV, first play
-     * it, then name it (tap the root), then say its Roman numeral.
+     * A key's main chords in the left-hand position: first play I, V7 and IV, then name them
+     * (tap the root), then say their Roman numerals.
      */
     private fun chordStage(key: MajorKey, i: String, v7: String, iv: String): Stage {
         val chords = listOf(
@@ -222,9 +222,10 @@ object Curriculum {
             ChordSpec(key, Degree.V7, 1, notes(v7), handPosition = true),
             ChordSpec(key, Degree.IV, 2, notes(iv)),
         )
-        val cards = chords.flatMap { c -> ChordAsk.entries.map { NoteCard.chord(Clef.BASS, c, it) } }
-        val names = chords.joinToString(", ") { it.name }
-        return Stage("chords${key.code}", "Chords in ${key.short}", "I, IV, V7: $names", cards)
+        // All three are played first, so naming and numbering always choose between chords you know.
+        val cards = ChordAsk.entries.flatMap { ask -> chords.map { NoteCard.chord(Clef.BASS, it, ask) } }
+        val names = chords.joinToString(" · ") { "${it.name} (${it.degree.roman})" }
+        return Stage("chords${key.code}", "Chords in ${key.short}", names, cards)
     }
 
     /**
@@ -243,7 +244,7 @@ object Curriculum {
                     if (c.inversion > 0) listOf(NoteCard.chord(Clef.TREBLE, c, ChordAsk.NAME)) else emptyList()
             }
         }
-        return Stage("inversions", "Inversions", "C, F and G turned around", cards)
+        return Stage("inversions", "Inversions", "The home chords of C, F and G, turned around", cards)
     }
 
     /**

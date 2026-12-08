@@ -241,13 +241,17 @@ class ScreenshotTest {
 
     private fun chordCard(stage: String, i: Int) = Curriculum.stage(stage).newNotes[i]
 
-    @Test fun introChord() = introShot("41-intro-chord-g7", chordCard("chordsC", 3))
+    @Test fun introChord() = introShot("41-intro-chord-g7", chordCard("chordsC", 1))
 
-    @Test fun chordPlayQuestion() = lesson("42-lesson-play-chord", chordCard("chordsG", 3), null, blackKeys = true)
+    @Test fun chordPlayQuestion() = lesson("42-lesson-play-chord", chordCard("chordsG", 1), null, blackKeys = true)
 
-    @Test fun chordPlayWrong() = chordCard("chordsG", 3).let { c ->
-        lesson("43-lesson-play-chord-wrong", c, Answer(c, 53, 4200, true, listOf(50, 53)), blackKeys = true)
+    @Test fun chordPlayWrong() = chordCard("chordsG", 1).let { c ->
+        lesson("43-lesson-play-chord-wrong", c, Answer(c, 41, 4200, true, listOf(50, 41)), blackKeys = true)
     }
+
+    @Test fun introNameQuestion() = introShot("49-intro-name-question", chordCard("chordsC", 4))
+
+    @Test fun introNumeralQuestion() = introShot("50-intro-numeral-question", chordCard("chordsC", 6))
 
     @Test fun chordNumeral() = lesson("44-lesson-numeral", chordCard("chordsF", 8), null, blackKeys = true)
 

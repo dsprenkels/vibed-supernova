@@ -78,31 +78,81 @@ data class ChordSpec(val key: MajorKey, val degree: Degree, val inversion: Int, 
 
 /** Explanations for chord cards, after a mistake and on their intro card. */
 object ChordHelp {
-    fun about(c: ChordSpec): String {
-        val build = when (c.degree) {
-            Degree.I -> "I is the chord on the key's home note: ${c.tones.joinToString(" ")}."
-            Degree.IV -> "IV is the chord on the 4th note of the ${c.key.short} scale: ${c.tones.joinToString(" ")}."
-            Degree.V -> "V is the chord on the 5th note of the ${c.key.short} scale: ${c.tones.joinToString(" ")}."
-            Degree.V7 -> "V7 is the chord on the 5th note of the ${c.key.short} scale with a 7th on top: ${c.tones.joinToString(" ")}."
+    /** What the chord is built from: "I is the chord on the key's home note: C E G. ..." */
+    fun build(c: ChordSpec): String = when (c.degree) {
+        Degree.I -> "I is the chord on the key's home note: ${c.tones.joinToString(" ")}. Like IV and V, it is a major chord (a major 3rd and a perfect 5th)."
+        Degree.IV -> "IV is the chord on the 4th note of the ${c.key.short} scale: ${c.tones.joinToString(" ")}."
+        Degree.V -> "V is the chord on the 5th note of the ${c.key.short} scale: ${c.tones.joinToString(" ")}. It is ${c.name}7 without its 7th."
+        Degree.V7 -> "V7 is the chord on the 5th note of the ${c.key.short} scale with a 7th on top: ${c.tones.joinToString(" ")}. A major chord plus a 7th: a \"dominant 7th\"."
+    }
+
+    /** How this written shape relates to the chord: inversion, short form, and how to find the root. */
+    fun shape(c: ChordSpec): String {
+        val root = c.root.letterLabel
+        return when {
+            c.handPosition -> {
+                val seventh = c.tones.last()
+                "Near the I chord you play its short form, ${c.played}: the 5th is left out. $seventh is the 7th. " +
+                    "Two notes that touch (a 2nd) give it away: the upper one, $root, is the root. ${movesFromI(c)}"
+            }
+            c.inversion == 0 -> "Root position: the root $root is at the bottom, the notes stacked line-line-line or space-space-space."
+            c.inversion == 1 -> "1st inversion: the 3rd is at the bottom (${c.played}). The root is the top note of the wide gap (a 4th)."
+            c.degree == Degree.IV -> "It's ${c.tones.joinToString(" ")} rearranged as ${c.played} (2nd inversion), so your hand barely moves from the I chord. ${movesFromI(c)} " +
+                "The root is the top note of the wide gap (a 4th)."
+            else -> "2nd inversion: the 5th is at the bottom (${c.played}). The root is the top note of the wide gap (a 4th)."
         }
-        val shape = when {
-            c.handPosition -> " Near the I chord you play its short form, ${c.played}: the 5th is left out and ${c.root.letterLabel} sits on top."
-            c.inversion == 0 -> " Root position: the root ${c.root.letterLabel} is at the bottom, the notes stacked line-line-line or space-space-space."
-            c.inversion == 1 -> " 1st inversion: the 3rd is at the bottom (${c.played}). The root is the top note of the wide gap (a 4th)."
-            else -> " 2nd inversion: the 5th is at the bottom (${c.played}). The root is the top note of the wide gap (a 4th)."
+    }
+
+    fun about(c: ChordSpec): String = build(c) + " " + shape(c)
+
+    /** The text on a chord card's intro: the chord itself, or the new kind of question. */
+    fun intro(card: NoteCard): String {
+        val c = card.chord!!
+        return when (card.ask) {
+            ChordAsk.PLAY -> about(c)
+            ChordAsk.NAME -> "A chord is named after its root. To name ${c.name}, tap any ${c.root.letterLabel}. " + shape(c)
+            ChordAsk.NUMERAL -> "Count up the ${c.key.short} scale: " + numeralLadder(c.key) + " " +
+                listOf(Degree.I, Degree.IV, Degree.V7).joinToString(", ") { "${nameOf(c.key, it)} is ${it.roman}" } +
+                ". Letters say which notes; numbers say what the chord does in its key."
         }
-        return build + shape
+    }
+
+    /** One intro per chord (when you first play it), plus one the first time each kind of question comes up. */
+    fun shownIntro(intro: List<NoteCard>, met: List<NoteCard>): List<NoteCard> {
+        val seen = met.filter { it.chord != null }.map { it.ask }.toMutableSet()
+        return intro.filter { it.chord == null || it.ask == ChordAsk.PLAY || seen.add(it.ask) }
+    }
+
+    /** "From C E G: C→B, E→F, G stays." The I chord in root position on the nearest home note. */
+    fun movesFromI(c: ChordSpec): String {
+        val low = c.notes.first()
+        var t = Pitch(low.diatonic)
+        while (t.letter != c.key.tonic) t = Pitch(t.diatonic + 1)
+        val i = listOf(0, 2, 4).map { val p = Pitch(t.diatonic + it); Pitch(p.diatonic, c.key.alter(p.letter)) }
+        val moves = i.zip(c.sounding).joinToString(", ") { (a, b) -> if (a == b) "${a.letterLabel} stays" else "${a.letterLabel}→${b.letterLabel}" }
+        return "From ${i.joinToString(" ") { it.letterLabel }}: $moves."
     }
 
     fun hint(card: NoteCard, given: Int): String {
         val c = card.chord!!
         return when (card.ask) {
-            ChordAsk.PLAY -> "${c.name}, ${c.inversionName}: play ${c.played}. " + about(c)
-            ChordAsk.NAME -> "It's ${c.name}. " + about(c)
+            ChordAsk.PLAY -> {
+                val sounding = c.sounding
+                val slip = sounding.firstOrNull { it.accidental != 0 && it.natural.midi == given }
+                val octave = sounding.firstOrNull { it.midi != given && Math.floorMod(it.midi - given, 12) == 0 }
+                val first = when {
+                    slip != null -> "You played ${slip.natural.letterLabel}, but the key signature makes every ${slip.letter.name} ${article(slip.letterLabel)} ${slip.letterLabel}. "
+                    octave != null -> "Right note, wrong octave: play the ${octave.letterLabel} that is written. "
+                    else -> ""
+                }
+                first + "Play ${c.played}. " + if (first.isEmpty()) shape(c) else ""
+            }
+            ChordAsk.NAME -> "${c.name}: its root is ${c.root.letterLabel}. " + shape(c)
             ChordAsk.NUMERAL -> {
                 val wrong = Degree.fromAnswer(given)
-                "It's ${c.name}, ${c.degree.roman} in ${c.key.label}. Count up the scale from ${c.key.short}: " +
-                    numeralLadder(c.key) + (if (wrong != null) " (${wrong.roman} would be ${nameOf(c.key, wrong)}.)" else "")
+                "Count up the scale from ${c.key.short}: " + numeralLadder(c.key) +
+                    " ${c.root.letterLabel} is ${c.degree.roman.removeSuffix("7")}." +
+                    (if (wrong != null) " (${wrong.roman} would be ${nameOf(c.key, wrong)}.)" else "")
             }
         }
     }

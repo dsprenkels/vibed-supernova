@@ -59,10 +59,10 @@ fun NotePickerScreen(s: GameState, onBack: () -> Unit, onChange: (Set<String>?) 
                 }
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("Practice notes", color = Nova.text, fontWeight = FontWeight.Black, fontSize = 24.sp)
+                    Text("Practice", color = Nova.text, fontWeight = FontWeight.Black, fontSize = 24.sp)
                     Text(
-                        if (usable == 0) "You haven't met these notes yet. Until then, practice uses all $met notes you've met." 
-                        else "Practising $usable of the $met notes you've met",
+                        if (usable == 0) "You haven't met these yet. Until then, practice uses all $met cards you've met." 
+                        else "Practising $usable of the $met cards you've met",
                         color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                     )
                 }
@@ -152,13 +152,13 @@ private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifi
     }
 }
 
-/** The short name under a tile: "F♯4", "G major", "G7 keys", "G7 name", "V7 in C". */
+/** The short name under a tile: "F♯4", "G major", "G7 · play", "G7 · name", "V7 in C". */
 private fun tileLabel(card: NoteCard): String {
     val c = card.chord
     return when {
         c != null -> when (card.ask) {
-            nl.as8.vibed.supernova.core.ChordAsk.PLAY -> "${c.name} keys"
-            nl.as8.vibed.supernova.core.ChordAsk.NAME -> "${c.name} name"
+            nl.as8.vibed.supernova.core.ChordAsk.PLAY -> "${c.name} · play"
+            nl.as8.vibed.supernova.core.ChordAsk.NAME -> "${c.name} · name"
             nl.as8.vibed.supernova.core.ChordAsk.NUMERAL -> "${c.degree.roman} in ${c.key.short}"
         }
         card.key != null && !card.askKey -> card.sounding.label
