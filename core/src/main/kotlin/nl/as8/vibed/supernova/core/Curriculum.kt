@@ -31,6 +31,8 @@ object Landmarks {
  * landmark instead of counting lines from the bottom.
  */
 fun landmarkHint(card: NoteCard): String {
+    if (card.askKey) return keyNameHint(card.key!!)
+    if (card.key != null) return keyNoteHint(card)
     if (card.pitch.accidental != 0) return accidentalHint(card)
     Landmarks.of(card)?.let { return "${card.pitch.label} is a landmark: ${it.title}. ${it.why}" }
     return "${card.pitch.label}: ${fromLandmark(card)}."
@@ -66,11 +68,44 @@ fun accidentalHint(card: NoteCard): String {
     return "Read it without the sign: ${nat.label}, ${fromLandmark(NoteCard(card.clef, nat))}. $move: ${card.pitch.label}.$same"
 }
 
+/** How to recognise a major key from its signature. */
+fun keyNameHint(key: MajorKey): String = when {
+    key.count == 0 -> "No sharps or flats: C major."
+    key == MajorKey.F -> "One flat (B♭) is F major. This is the one flat key to know by heart."
+    key.count > 0 -> {
+        val last = key.signature.last()
+        "${key.signatureWords.replaceFirstChar { it.uppercase() }} (${key.signatureNames}) is ${key.label}. " +
+            "Trick: the key is a half step above the last sharp: ${last.name}♯ → ${key.short}."
+    }
+    else -> "${key.signatureWords.replaceFirstChar { it.uppercase() }} (${key.signatureNames}) is ${key.label}. " +
+        "Trick: the second-to-last flat names the key: ${key.short}."
+}
+
+/** For a note under a key signature: does the signature change it, and to what? */
+fun keyNoteHint(card: NoteCard): String {
+    val key = card.key!!
+    val p = card.pitch
+    val s = card.sounding
+    return if (s.accidental != 0) {
+        "The key signature has ${p.letter.name}${if (s.accidental > 0) "♯" else "♭"}: every ${p.letter.name} is played " +
+            "${s.letterLabel}, in every octave and both clefs. So this ${p.label} is ${s.label}."
+    } else {
+        "${key.label} only changes ${key.signatureNames.replace("♯", "").replace("♭", "")}. " +
+            "This note stays ${p.label}: ${fromLandmark(NoteCard(card.clef, p))}."
+    }
+}
+
 /**
  * The hint after a wrong answer. Playing the plain note instead of the sharp or flat is the
  * most common slip, so that one gets its own first sentence.
  */
 fun mistakeHint(card: NoteCard, givenMidi: Int): String {
+    if (card.key != null && !card.askKey && card.sounding.accidental != 0 && givenMidi == card.pitch.midi) {
+        val s = card.sounding
+        return "You played ${card.pitch.letterLabel}, but the key signature makes every ${card.pitch.letter.name} ${article(s.letterLabel)} ${s.letterLabel}. " +
+            "Check the signature first: ${card.key.signatureNames}."
+    }
+    if (card.key != null) return landmarkHint(card)
     val p = card.pitch
     if (p.accidental != 0 && givenMidi == p.natural.midi) {
         val dir = if (p.accidental > 0) "♯ means one key to the right" else "♭ means one key to the left"
@@ -78,6 +113,9 @@ fun mistakeHint(card: NoteCard, givenMidi: Int): String {
     }
     return landmarkHint(card)
 }
+
+/** "a" or "an" before a note name, by how the letter is said: "an F♯", "a B♭". */
+fun article(name: String): String = if (name.first() in "AEF") "an" else "a"
 
 /** How to say a note: "F-sharp", "B-flat", "G". */
 fun spoken(p: Pitch): String = p.letter.name + when (p.accidental) { 1 -> "-sharp"; -1 -> "-flat"; else -> "" }
@@ -117,8 +155,18 @@ object Curriculum {
         Stage("sharps", "Sharps", "A half step up", t("F#4", "C#5") + b("F#3") + t("G#4") + b("C#3") + t("D#5") + b("G#2") + t("A#4")),
         Stage("flats", "Flats", "A half step down", t("Bb4") + b("Bb2") + t("Eb5", "Ab4") + b("Eb3") + t("Db5") + b("Ab2") + t("Gb4")),
         Stage(BLACK_MIX, "Black keys mix", "Sharps, flats and their plain notes", emptyList()),
-        Stage("keys", "Key signatures", "Coming next: G, F, D, B♭ major", emptyList(), StageKind.COMING_SOON),
-        Stage("chords", "Main chords", "Coming next: I, IV, V7 and inversions", emptyList(), StageKind.COMING_SOON),
+        // Keys in the order of the classic adult method books: C, G, F, D, B♭. Each key first
+        // gets its own key-signature stage, then (separately) its main chords.
+        Stage("chordsC", "Chords in C", "Coming soon: C, F, G7", emptyList(), StageKind.COMING_SOON),
+        keyStage(MajorKey.G, t("F4", "F5", "B4") + b("F3", "D3")),
+        Stage("chordsG", "Chords in G", "Coming soon: G, C, D7", emptyList(), StageKind.COMING_SOON),
+        keyStage(MajorKey.F, t("B4", "E5") + b("B2", "B3", "A2")),
+        Stage("chordsF", "Chords in F", "Coming soon: F, B♭, C7", emptyList(), StageKind.COMING_SOON),
+        keyStage(MajorKey.D, t("F4", "C5", "A4") + b("F3", "C3", "G2")),
+        Stage("chordsD", "Chords in D", "Coming soon: D, G, A7", emptyList(), StageKind.COMING_SOON),
+        keyStage(MajorKey.BB, t("B4", "E5", "D5") + b("B2", "E3", "F3")),
+        Stage("chordsBb", "Chords in B♭", "Coming soon: B♭, E♭, F7", emptyList(), StageKind.COMING_SOON),
+        Stage(KEY_MIX, "Key signature mix", "Every key so far, and C", emptyList()),
         Stage("minor", "Minor keys", "Coming later", emptyList(), StageKind.COMING_SOON),
     )
 
@@ -134,14 +182,41 @@ object Curriculum {
     val allNotes: List<NoteCard> get() = stages.flatMap { it.newNotes }
 
     const val BLACK_MIX = "blackmix"
+    const val KEY_MIX = "keymix"
+
+    /**
+     * A key-signature stage: name the key (in both clefs), then [notes] read under its
+     * signature. The notes are a mix of ones the signature changes and ones it doesn't.
+     */
+    private fun keyStage(key: MajorKey, notes: List<NoteCard>): Stage {
+        val read = notes.map { it.copy(key = key) }
+        // Name the key first, then alternate: changed note, unchanged note.
+        val ordered = listOf(NoteCard.keyName(Clef.TREBLE, key)) + read.take(2) + NoteCard.keyName(Clef.BASS, key) + read.drop(2)
+        return Stage("key${key.code}", "Key of ${key.short}", "${key.signatureWords.replaceFirstChar { it.uppercase() }}: ${key.signatureNames}", ordered)
+    }
+
+    /**
+     * The card that must be asked next to [card] so you look at what makes it different:
+     * the plain note next to a sharp or flat (F with F♯), and the same note without a
+     * signature next to a note under one.
+     */
+    fun partnerOf(card: NoteCard): NoteCard? = when {
+        card.askKey -> null
+        card.key != null -> NoteCard(card.clef, card.pitch)
+        card.pitch.accidental != 0 -> NoteCard(card.clef, card.pitch.natural)
+        else -> null
+    }
 
     /**
      * What a mix stage (no new notes) asks. Usually everything so far; the black-keys mix
      * asks the sharps and flats next to their plain notes, so the sign is what matters.
      */
     fun mixPool(stage: Stage): List<NoteCard> {
-        if (stage.id != BLACK_MIX) return notesUpTo(stage.id)
-        val black = stage("sharps").newNotes + stage("flats").newNotes
-        return black + black.map { NoteCard(it.clef, it.pitch.natural) }.distinct()
+        val focus = when (stage.id) {
+            BLACK_MIX -> stage("sharps").newNotes + stage("flats").newNotes
+            KEY_MIX -> stages.take(indexOf(KEY_MIX)).flatMap { it.newNotes }.filter { it.key != null }
+            else -> return notesUpTo(stage.id)
+        }
+        return focus + focus.mapNotNull { partnerOf(it) }.distinct()
     }
 }

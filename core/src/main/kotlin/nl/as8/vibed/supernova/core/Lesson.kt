@@ -116,8 +116,7 @@ object Planner {
         // flat brings its plain note along (F with F♯), so you must look at the sign.
         val review = if (before.isEmpty()) emptyList() else {
             val n = rest / 3
-            val partners = focus.filter { it.pitch.accidental != 0 }.map { NoteCard(it.clef, it.pitch.natural) }
-                .distinct().filter { it in before }.shuffled(rnd).take(n)
+            val partners = focus.mapNotNull { Curriculum.partnerOf(it) }.distinct().filter { it in before }.shuffled(rnd).take(n)
             val due = before.filter { s.mem(it).dueAt <= now && it !in partners }.shuffled(rnd)
             (partners + (due + weighted(s, before, n, now, rnd)).take(n - partners.size))
         }
@@ -197,7 +196,7 @@ object Planner {
 
 /** One answer given in a lesson. */
 data class Answer(val card: NoteCard, val givenMidi: Int, val ms: Long, val firstTry: Boolean) {
-    val correct: Boolean get() = givenMidi == card.pitch.midi
+    val correct: Boolean get() = card.accepts(givenMidi)
 }
 
 /**

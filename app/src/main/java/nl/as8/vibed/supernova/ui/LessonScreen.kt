@@ -68,8 +68,9 @@ fun keyboardRange(cards: List<NoteCard>): Pair<Pitch, Pitch> {
 
 /** Where a pressed key would be written in the same clef, to show next to the note after a mistake. */
 fun ghostFor(card: NoteCard, midi: Int): NoteCard? {
+    if (card.askKey) return null
     // A black key is spelled the way the question is: as a flat after a flat, else as a sharp.
-    val black = if (card.pitch.accidental < 0) Pitch.whiteKeyForMidi(midi + 1)?.let { Pitch(it.diatonic, -1) }
+    val black = if (card.sounding.accidental < 0) Pitch.whiteKeyForMidi(midi + 1)?.let { Pitch(it.diatonic, -1) }
         else Pitch.whiteKeyForMidi(midi - 1)?.let { Pitch(it.diatonic, 1) }
     val p = Pitch.whiteKeyForMidi(midi) ?: black ?: return null
     return NoteCard(card.clef, p)
@@ -77,10 +78,10 @@ fun ghostFor(card: NoteCard, midi: Int): NoteCard? {
 
 /** The name to write on the black key of [card], if it is a sharp or flat. */
 fun blackName(card: NoteCard): Map<Int, String> =
-    if (card.pitch.accidental != 0) mapOf(card.pitch.midi to card.pitch.letterLabel) else emptyMap()
+    if (card.sounding.accidental != 0) mapOf(card.sounding.midi to card.sounding.letterLabel) else emptyMap()
 
 /** Black keys can be tapped once sharps and flats are part of the lesson. */
-fun needsBlackKeys(cards: List<NoteCard>) = cards.any { it.pitch.accidental != 0 }
+fun needsBlackKeys(cards: List<NoteCard>) = cards.any { it.sounding.accidental != 0 }
 
 private val PRAISE = listOf("Nice!", "Great!", "Yes!", "Spot on!", "Stellar!", "Nailed it!")
 
@@ -147,7 +148,7 @@ fun LessonScreen(
     val marks = when {
         a == null -> emptyMap()
         a.correct -> mapOf(a.givenMidi to KeyMark.right)
-        else -> mapOf(a.givenMidi to KeyMark.wrong, a.card.pitch.midi to KeyMark.right)
+        else -> mapOf(a.givenMidi to KeyMark.wrong, a.card.sounding.midi to KeyMark.right)
     }
     LessonView(
         kind = plan.kind,
@@ -228,7 +229,8 @@ fun LessonView(
                 Text(
                     when {
                         ok -> praise
-                        answer != null && isSpeed -> "It was ${card.pitch.label}"
+                        answer != null && isSpeed -> "It was ${card.label}"
+                        card.askKey -> "Which major key?"
                         kind == LessonKind.SPEED -> "Speed round"
                         kind == LessonKind.REVIEW -> "Practice"
                         kind == LessonKind.TEST_OUT -> "Skip-ahead test"
@@ -256,7 +258,7 @@ fun LessonView(
                 look = look,
                 ghost = if (answer != null && !answer.correct) ghostFor(card, answer.givenMidi) else null,
                 scaffold = scaffold,
-                noteLabel = if (answer != null && !isSpeed) card.pitch.label else null,
+                noteLabel = if (answer != null && !isSpeed && !card.askKey) card.sounding.label else null,
             )
             // After a mistake the explanation slides in between the staff and the keys,
             // so both stay visible.
@@ -291,7 +293,7 @@ private fun FeedbackPanel(answer: Answer, onContinue: () -> Unit) {
                 GameIcon(Icon.CLOSE, size = 18.dp, tint = Nova.redDark)
             }
             Spacer(Modifier.width(10.dp))
-            Text("It was ${answer.card.pitch.label}", color = Nova.red, fontWeight = FontWeight.Black, fontSize = 20.sp)
+            Text("It was ${answer.card.label}", color = Nova.red, fontWeight = FontWeight.Black, fontSize = 20.sp)
         }
         Spacer(Modifier.height(4.dp))
         Text(mistakeHint(answer.card, answer.givenMidi), color = Nova.text, fontSize = 15.sp, lineHeight = 20.sp)
@@ -309,20 +311,29 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Nova.novaBrush).padding(horizontal = 10.dp, vertical = 4.dp),
-                ) { Text("NEW NOTE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp) }
+                ) { Text(if (card.askKey) "NEW KEY" else "NEW NOTE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp) }
                 Grow()
                 Text("${index + 1} of $count", color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
             Text(
-                landmark?.title ?: card.pitch.label,
+                when {
+                    card.askKey -> card.key!!.label
+                    card.key != null -> card.sounding.label
+                    else -> landmark?.title ?: card.pitch.label
+                },
                 Modifier.padding(horizontal = 20.dp), color = Nova.text, fontWeight = FontWeight.Black, fontSize = 32.sp,
             )
             Text(
-                if (card.pitch.accidental != 0) "Say \"${spoken(card.pitch)}\" · ${card.clef.label} clef" else "${card.pitch.label} in the ${card.clef.label} clef",
+                when {
+                    card.askKey -> "${card.key!!.signatureWords.replaceFirstChar { it.uppercase() }}: tap the key's own note, ${card.key!!.short}, anywhere"
+                    card.key != null -> "Written ${card.pitch.label}, in ${card.key!!.label} (${card.clef.label} clef)"
+                    card.pitch.accidental != 0 -> "Say \"${spoken(card.pitch)}\" · ${card.clef.label} clef"
+                    else -> "${card.pitch.label} in the ${card.clef.label} clef"
+                },
                 Modifier.padding(horizontal = 20.dp), color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 15.sp,
             )
             Spacer(Modifier.height(10.dp))
-            GrandStaff(card, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), look = NoteLook.RIGHT, scaffold = true, noteLabel = card.pitch.label)
+            GrandStaff(card, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), look = NoteLook.RIGHT, scaffold = true, noteLabel = if (card.askKey) null else card.sounding.label)
             Spacer(Modifier.height(10.dp))
             Text(
                 landmarkHint(card), Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -332,7 +343,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             LessonKeyboard(
                 range.first, range.second,
                 Modifier.fillMaxWidth().height(172.dp).padding(horizontal = 6.dp),
-                labels = true, marks = mapOf(card.pitch.midi to KeyMark.right), blackKeys = blackKeys, blackNames = blackName(card), onKey = onKeySound,
+                labels = true, marks = mapOf(card.sounding.midi to KeyMark.right), blackKeys = blackKeys, blackNames = blackName(card), onKey = onKeySound,
             )
             Spacer(Modifier.height(12.dp))
             ChunkyButton("Got it", onNext, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep)

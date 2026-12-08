@@ -79,9 +79,13 @@ fun NotePickerScreen(s: GameState, onBack: () -> Unit, onChange: (Set<String>?) 
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                for (clef in Clef.entries) {
-                    val notes = Curriculum.allNotes.filter { it.clef == clef }.sortedBy { it.pitch }
-                    SectionTitle(if (clef == Clef.TREBLE) "Treble clef" else "Bass clef", Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp))
+                // Plain notes by clef, then every key in the order of the map.
+                val sections = Clef.entries.map { clef ->
+                    (if (clef == Clef.TREBLE) "Treble clef" else "Bass clef") to
+                        Curriculum.allNotes.filter { it.clef == clef && it.key == null }.sortedBy { it.pitch }
+                } + Curriculum.stages.filter { st -> st.newNotes.any { it.key != null } }.map { it.title to it.newNotes }
+                for ((title, notes) in sections) {
+                    SectionTitle(title, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp))
                     for (row in notes.chunked(4)) {
                         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (card in row) NoteTile(card, PracticeNotes.isOn(s, card), s.introduced(card), Modifier.weight(1f)) {
@@ -133,8 +137,9 @@ private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifi
                 GameIcon(Icon.CHECK, size = 14.dp, tint = Nova.violet)
                 Spacer(Modifier.width(3.dp))
             }
-            val star = if (Landmarks.of(card) != null) "★" else ""
-            Text(card.pitch.label + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black, fontSize = 15.sp)
+            val star = if (card.key == null && Landmarks.of(card) != null) "★" else ""
+            Text(card.label + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black,
+                fontSize = if (card.key != null) 12.sp else 15.sp, maxLines = 1)
         }
     }
 }
@@ -151,6 +156,8 @@ private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) 
     val s = sp / Glyphs.STAFF_SPACE
     val clef = if (card.clef == Clef.TREBLE) Glyphs.treble else Glyphs.bass
     withTransform({ translate(left + sp * 0.2f, y(0)); scale(s, s, pivot = Offset.Zero) }) { drawPath(clef, color) }
-    val x = left + (right - left) * 0.68f
+    card.key?.let { drawKeySignature(it, card.clef, left + sp * 2.7f, sp, color, y) }
+    if (card.askKey) return
+    val x = left + (right - left) * (if (card.key != null && Math.abs(card.key!!.count) > 1) 0.76f else 0.68f)
     drawWholeNote(card, x, y(card.position), sp, color, paper, yOf = y)
 }

@@ -150,7 +150,9 @@ object Progress {
     fun stageIndexUnlocked(s: GameState, index: Int): Boolean {
         val stage = Curriculum.stages[index]
         if (stage.kind != StageKind.NOTES) return false
-        return index == 0 || index <= s.unlockedUpTo || isComplete(s, Curriculum.stages[index - 1])
+        // "Coming soon" stages don't block the way: the previous playable stage counts.
+        val prev = Curriculum.stages.take(index).lastOrNull { it.kind == StageKind.NOTES }
+        return prev == null || index <= s.unlockedUpTo || isComplete(s, prev)
     }
 
     /** Records every stage that is open now, so it stays open. */

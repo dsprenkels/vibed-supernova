@@ -211,6 +211,38 @@ class ScreenshotTest {
             nl.as8.vibed.supernova.core.PracticeNotes.Preset.ACCIDENTALS)), {}, {})
     }
 
+    private fun introShot(name: String, card: NoteCard) = shoot(name) {
+        IntroView(card, 0, 3, nl.as8.vibed.supernova.core.KeyboardWindows(listOf(card)).forCard(card)
+            .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }, {}, blackKeys = true) {}
+    }
+
+    private val keyD = nl.as8.vibed.supernova.core.MajorKey.D
+
+    @Test fun introKeyName() = introShot("34-intro-key-d", NoteCard.keyName(nl.as8.vibed.supernova.core.Clef.TREBLE, keyD))
+
+    @Test fun introKeyNote() = introShot("35-intro-in-key", NoteCard(nl.as8.vibed.supernova.core.Clef.TREBLE, nl.as8.vibed.supernova.core.Pitch.parse("C5"), keyD))
+
+    @Test fun keyNameQuestion() = lesson("36-lesson-which-key", NoteCard.keyName(nl.as8.vibed.supernova.core.Clef.BASS, nl.as8.vibed.supernova.core.MajorKey.BB), null, blackKeys = true)
+
+    @Test fun keyNoteWrong() = lesson("37-lesson-key-note-wrong", NoteCard(nl.as8.vibed.supernova.core.Clef.BASS, nl.as8.vibed.supernova.core.Pitch.parse("F3"), nl.as8.vibed.supernova.core.MajorKey.G),
+        Answer(NoteCard(nl.as8.vibed.supernova.core.Clef.BASS, nl.as8.vibed.supernova.core.Pitch.parse("F3"), nl.as8.vibed.supernova.core.MajorKey.G), 53, 2600, true), blackKeys = true)
+
+    @Test fun keyNameRight() = lesson("38-lesson-which-key-right", NoteCard.keyName(nl.as8.vibed.supernova.core.Clef.TREBLE, keyD),
+        Answer(NoteCard.keyName(nl.as8.vibed.supernova.core.Clef.TREBLE, keyD), 74, 1900, true), blackKeys = true)
+
+    @Test fun homeKeys() = shoot("39-home-key-of-g") {
+        val before = Curriculum.notesUpTo("keyG").filter { it.key == null }.associate { it.id to nl.as8.vibed.supernova.core.NoteMemory(box = 3) }
+        val mixes = Curriculum.stages.filter { it.newNotes.isEmpty() }.associate { it.id to 2 }
+        HomeScreen(progressed.copy(memory = before, stageLessons = mixes, unlockedUpTo = Curriculum.indexOf("keyG"), selectedStage = "keyG"),
+            now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun notePickerKeys() = shoot("40-practice-notes-keys") {
+        nl.as8.vibed.supernova.ui.NotePickerScreen(progressed.copy(practiceNotes = nl.as8.vibed.supernova.core.PracticeNotes.of(
+            nl.as8.vibed.supernova.core.PracticeNotes.Preset.KEYS),
+            memory = progressed.memory + Curriculum.stage("keyG").newNotes.associate { it.id to nl.as8.vibed.supernova.core.NoteMemory(box = 1) }), {}, {})
+    }
+
     @Test fun skipAheadPassed() = shoot("19-result-skip-passed") {
         ResultScreen(result.copy(kind = LessonKind.TEST_OUT, testPassed = true, testStage = "Around middle C", xp = 52,
             streakExtended = false, goalReached = false, learned = emptyList(), accuracy = 94), {}, {})

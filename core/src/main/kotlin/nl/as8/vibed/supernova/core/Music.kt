@@ -79,18 +79,98 @@ enum class Clef(val code: String, val bottomLine: Pitch, val label: String) {
     }
 }
 
-/** One thing to recognise: a note in a particular clef. The same pitch in another clef looks different. */
-data class NoteCard(val clef: Clef, val pitch: Pitch) {
-    val id: String get() = "${clef.code}:${pitch.name}"
+/**
+ * A major key, by its key signature. [count] is the number of sharps (positive) or flats
+ * (negative). Sharps are always added in the order F C G D A E B, flats in B E A D G C F.
+ */
+enum class MajorKey(val code: String, val tonic: Letter, val tonicAccidental: Int, val count: Int) {
+    C("C", Letter.C, 0, 0),
+    G("G", Letter.G, 0, 1),
+    D("D", Letter.D, 0, 2),
+    A("A", Letter.A, 0, 3),
+    F("F", Letter.F, 0, -1),
+    BB("Bb", Letter.B, -1, -2),
+    EB("Eb", Letter.E, -1, -3);
+
+    /** The letters the signature changes, in the order they are written. */
+    val signature: List<Letter> get() =
+        if (count >= 0) SHARP_ORDER.take(count) else FLAT_ORDER.take(-count)
+
+    /** +1, -1 or 0: what the signature does to [letter]. */
+    fun alter(letter: Letter): Int = if (letter in signature) Integer.signum(count) else 0
+
+    /** "G", "B♭". */
+    val short: String get() = tonic.name + when (tonicAccidental) { 1 -> "♯"; -1 -> "♭"; else -> "" }
+    val label: String get() = "$short major"
+
+    /** "one sharp", "two flats". */
+    val signatureWords: String get() {
+        val n = Math.abs(count)
+        val num = listOf("no", "one", "two", "three", "four", "five", "six", "seven")[n]
+        val kind = if (count >= 0) "sharp" else "flat"
+        return if (n == 1) "$num $kind" else "$num ${kind}s"
+    }
+
+    /** The signature's signs as names: "F♯, C♯". */
+    val signatureNames: String get() =
+        signature.joinToString(", ") { it.name + if (count > 0) "♯" else "♭" }
+
+    companion object {
+        val SHARP_ORDER = listOf(Letter.F, Letter.C, Letter.G, Letter.D, Letter.A, Letter.E, Letter.B)
+        val FLAT_ORDER = listOf(Letter.B, Letter.E, Letter.A, Letter.D, Letter.G, Letter.C, Letter.F)
+        fun fromCode(code: String) = entries.first { it.code == code }
+    }
+}
+
+/**
+ * One thing to recognise: a note in a particular clef (the same pitch in another clef looks
+ * different), optionally under a key signature [key]. With [askKey], the card shows only the
+ * signature and asks which major key it is: tap the key's own note, in any octave.
+ */
+data class NoteCard(val clef: Clef, val pitch: Pitch, val key: MajorKey? = null, val askKey: Boolean = false) {
+    val id: String get() = when {
+        askKey -> "${clef.code}:key@${key!!.code}"
+        key != null -> "${clef.code}:${pitch.name}@${key.code}"
+        else -> "${clef.code}:${pitch.name}"
+    }
     val position: Int get() = clef.position(pitch)
-    val ledgerLines: List<Int> get() = Clef.ledgerLines(position)
+    val ledgerLines: List<Int> get() = if (askKey) emptyList() else Clef.ledgerLines(position)
+
+    /** What you play: the written note with the key signature applied. */
+    val sounding: Pitch get() =
+        if (key != null && !askKey && pitch.accidental == 0) Pitch(pitch.diatonic, key.alter(pitch.letter)) else pitch
+
+    /** Whether pressing [midi] is right. */
+    fun accepts(midi: Int): Boolean =
+        if (askKey) Math.floorMod(midi - sounding.midi, 12) == 0 else midi == sounding.midi
+
+    /** A short name for lists and feedback: "F♯4", "F♯4 in G", "G major". */
+    val label: String get() = when {
+        askKey -> key!!.label
+        key != null -> "${sounding.label} in ${key.short}"
+        else -> pitch.label
+    }
 
     companion object {
         fun parse(id: String): NoteCard {
-            val (c, p) = id.split(":")
-            return NoteCard(Clef.fromCode(c), Pitch.parse(p))
+            val (c, rest) = id.split(":")
+            val clef = Clef.fromCode(c)
+            val at = rest.indexOf('@')
+            if (at < 0) return NoteCard(clef, Pitch.parse(rest))
+            val key = MajorKey.fromCode(rest.substring(at + 1))
+            val p = rest.substring(0, at)
+            return if (p == "key") keyName(clef, key) else NoteCard(clef, Pitch.parse(p), key)
         }
         fun treble(p: String) = NoteCard(Clef.TREBLE, Pitch.parse(p))
         fun bass(p: String) = NoteCard(Clef.BASS, Pitch.parse(p))
+
+        /** "Which key is this signature?" The key's note sits mid-staff, for the keyboard window. */
+        fun keyName(clef: Clef, key: MajorKey): NoteCard {
+            val octave = when (clef) {
+                Clef.TREBLE -> if (key.tonic == Letter.C) 5 else 4
+                Clef.BASS -> if (key.tonic.ordinal <= Letter.F.ordinal) 3 else 2
+            }
+            return NoteCard(clef, Pitch.of(key.tonic, octave, key.tonicAccidental), key, askKey = true)
+        }
     }
 }

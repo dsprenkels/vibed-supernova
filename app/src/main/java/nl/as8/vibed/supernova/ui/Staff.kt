@@ -22,6 +22,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.as8.vibed.supernova.core.Clef
+import nl.as8.vibed.supernova.core.MajorKey
 import nl.as8.vibed.supernova.core.NoteCard
 
 /** How the shown note looks. */
@@ -63,12 +64,16 @@ fun GrandStaff(
                     drawText(layout, topLeft = Offset(x, y - layout.size.height / 2f))
                 }
             }
+            card?.key?.let { key ->
+                for (clef in Clef.entries) drawKeySignature(key, clef, g.clefX + g.sp * 2.9f, g.sp, Nova.ink) { g.y(clef, it) }
+            }
             // The key you pressed; a plain note next to a sharp or flat gets a ♮ so the difference shows.
             if (ghost != null) {
-                val nat = card != null && card.pitch.accidental != 0 && ghost.pitch.accidental == 0
+                val nat = card != null && card.sounding.accidental != 0 && ghost.pitch.accidental == 0
                 drawNote(g, ghost, g.noteX + g.sp * (if (nat) 3.8f else 2.8f), Nova.red.copy(alpha = 0.45f), nat)
             }
-            if (card != null) {
+            // A "which key?" card shows only the signature.
+            if (card != null && !card.askKey) {
                 val color = when (look) {
                     NoteLook.PLAIN -> Nova.ink
                     NoteLook.RIGHT -> Nova.tealDark
@@ -87,6 +92,27 @@ fun GrandStaff(
             }
         }
     }
+}
+
+/**
+ * Staff positions (0 = bottom line) of a key signature's signs, in writing order. The bass
+ * clef uses the same pattern one line (two positions) lower.
+ */
+fun signaturePositions(key: MajorKey, clef: Clef): List<Int> {
+    val treble = if (key.count >= 0) listOf(8, 5, 9, 6, 3, 7, 4) else listOf(4, 7, 3, 6, 2, 5, 1)
+    return treble.take(Math.abs(key.count)).map { if (clef == Clef.TREBLE) it else it - 2 }
+}
+
+/** The key signature of [key] on one staff, starting at [x]. Returns where it ends. */
+fun DrawScope.drawKeySignature(key: MajorKey, clef: Clef, x: Float, sp: Float, color: Color, yOf: (Int) -> Float): Float {
+    val (glyph, w) = if (key.count > 0) Glyphs.sharp to Glyphs.SHARP_W else Glyphs.flat to Glyphs.FLAT_W
+    val s = sp / Glyphs.STAFF_SPACE
+    var at = x
+    for (pos in signaturePositions(key, clef)) {
+        withTransform({ translate(at, yOf(pos)); scale(s, s, pivot = Offset.Zero) }) { drawPath(glyph, color) }
+        at += w * s + sp * 0.15f
+    }
+    return at
 }
 
 private val LANDMARK_TAGS = listOf(
@@ -141,7 +167,7 @@ private fun DrawScope.drawNote(g: StaffGeometry, card: NoteCard, x: Float, color
     drawWholeNote(card, x, g.y(card.clef, card.position), g.sp, color, Nova.paper, naturalSign) { pos -> g.y(card.clef, pos) }
 
 /** How far left of the note centre the written note (with its sharp or flat) reaches, in staff spaces. */
-fun leftExtent(card: NoteCard): Float = if (card.pitch.accidental != 0) 2.6f else 1.4f
+fun leftExtent(card: NoteCard): Float = if (card.pitch.accidental != 0) 2.6f else 1.6f
 
 /**
  * A whole note at ([x], [y]) with its ledger lines and, for a sharp or flat, the sign in
