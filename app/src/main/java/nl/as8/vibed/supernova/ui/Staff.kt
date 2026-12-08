@@ -65,7 +65,16 @@ fun GrandStaff(
                 }
             }
             card?.key?.let { key ->
-                for (clef in Clef.entries) drawKeySignature(key, clef, g.clefX + g.sp * 3.5f, g.sp, Nova.ink) { g.y(clef, it) }
+                // Notes show the signature on both staves, as in real music. "Which key?" shows
+                // it on its own staff only, so the treble and bass versions really differ.
+                for (clef in Clef.entries) if (!card.askKey || clef == card.clef) {
+                    drawKeySignature(key, clef, g.clefX + g.sp * 3.5f, g.sp, Nova.ink) { g.y(clef, it) }
+                }
+                if (card.askKey && noteLabel != null) {
+                    val style = TextStyle(color = if (look == NoteLook.RIGHT) Nova.tealDark else Nova.pinkDark, fontSize = (g.sp * 1.3f / density).sp, fontWeight = FontWeight.Black)
+                    val layout = measurer.measure(noteLabel, style)
+                    drawText(layout, topLeft = Offset(g.noteX - layout.size.width / 2f + g.sp, g.y(card.clef, 4) - layout.size.height / 2f))
+                }
             }
             // The key you pressed; a plain note next to a sharp or flat gets a ♮ so the difference shows.
             if (ghost != null) {

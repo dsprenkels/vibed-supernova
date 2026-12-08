@@ -52,6 +52,7 @@ import nl.as8.vibed.supernova.core.NoteCard
 import nl.as8.vibed.supernova.core.Pitch
 import nl.as8.vibed.supernova.core.landmarkHint
 import nl.as8.vibed.supernova.core.mistakeHint
+import nl.as8.vibed.supernova.core.keyIntro
 import nl.as8.vibed.supernova.core.spoken
 
 const val SPEED_SECONDS = 60
@@ -250,6 +251,12 @@ fun LessonView(
                     StatPill(Icon.FLAME, "$combo", Nova.orange)
                 }
             }
+            if (card.askKey) {
+                Text(
+                    "Tap its home note (tonic), in any octave", Modifier.padding(start = 20.dp, bottom = 2.dp),
+                    color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             val look = when { answer == null -> NoteLook.PLAIN; answer.correct -> NoteLook.RIGHT; else -> NoteLook.WRONG }
             GrandStaff(
@@ -258,7 +265,7 @@ fun LessonView(
                 look = look,
                 ghost = if (answer != null && !answer.correct) ghostFor(card, answer.givenMidi) else null,
                 scaffold = scaffold,
-                noteLabel = if (answer != null && !isSpeed && !card.askKey) card.sounding.label else null,
+                noteLabel = if (answer != null && !isSpeed) (if (card.askKey) card.key!!.label else card.sounding.label) else null,
             )
             // After a mistake the explanation slides in between the staff and the keys,
             // so both stay visible.
@@ -325,7 +332,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             )
             Text(
                 when {
-                    card.askKey -> "${card.key!!.signatureWords.replaceFirstChar { it.uppercase() }}: tap the key's own note, ${card.key!!.short}, anywhere"
+                    card.askKey -> "${card.key!!.signatureWords.replaceFirstChar { it.uppercase() }} · tap ${card.key!!.short}, the home note (tonic), in any octave"
                     card.key != null -> "Written ${card.pitch.label}, in ${card.key!!.label} (${card.clef.label} clef)"
                     card.pitch.accidental != 0 -> "Say \"${spoken(card.pitch)}\" · ${card.clef.label} clef"
                     else -> "${card.pitch.label} in the ${card.clef.label} clef"
@@ -336,14 +343,14 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             GrandStaff(card, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), look = NoteLook.RIGHT, scaffold = true, noteLabel = if (card.askKey) null else card.sounding.label)
             Spacer(Modifier.height(10.dp))
             Text(
-                landmarkHint(card), Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                if (card.askKey) keyIntro(card.key!!) else landmarkHint(card), Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 color = Nova.text, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Start,
             )
             Spacer(Modifier.height(10.dp))
             LessonKeyboard(
                 range.first, range.second,
                 Modifier.fillMaxWidth().height(172.dp).padding(horizontal = 6.dp),
-                labels = true, marks = mapOf(card.sounding.midi to KeyMark.right), blackKeys = blackKeys, blackNames = blackName(card), onKey = onKeySound,
+                labels = true, marks = (range.first.midi..range.second.midi).filter { card.accepts(it) }.associateWith { KeyMark.right }, blackKeys = blackKeys, blackNames = blackName(card), onKey = onKeySound,
             )
             Spacer(Modifier.height(12.dp))
             ChunkyButton("Got it", onNext, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep)

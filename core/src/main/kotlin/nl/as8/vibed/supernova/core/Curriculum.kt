@@ -69,17 +69,24 @@ fun accidentalHint(card: NoteCard): String {
 }
 
 /** How to recognise a major key from its signature. */
-fun keyNameHint(key: MajorKey): String = when {
-    key.count == 0 -> "No sharps or flats: C major."
-    key == MajorKey.F -> "One flat (B♭) is F major. This is the one flat key to know by heart."
-    key.count > 0 -> {
-        val last = key.signature.last()
-        "${key.signatureWords.replaceFirstChar { it.uppercase() }} (${key.signatureNames}) is ${key.label}. " +
-            "Trick: the key is a half step above the last sharp: ${last.name}♯ → ${key.short}."
+fun keyNameHint(key: MajorKey): String {
+    val n = key.signatureWords.replaceFirstChar { it.uppercase() }
+    return when {
+        key.count == 0 -> "No sharps or flats means C major: its scale uses only white keys."
+        key == MajorKey.F -> "One flat (B♭) means F major. This is the one flat key to know by heart."
+        key.count > 0 -> "$n (${key.signatureNames}) means ${key.label}. Trick: the key is a half step above the last sharp: " +
+            "${key.signature.last().name}♯ → ${key.short}." + (if (key.count >= 2) " Sharps always come in the order F C G D A E B." else "")
+        else -> "$n (${key.signatureNames}) means ${key.label}. Trick: the second-to-last flat names the key: ${key.short}. " +
+            "Flats always come in the order B E A D G C F."
     }
-    else -> "${key.signatureWords.replaceFirstChar { it.uppercase() }} (${key.signatureNames}) is ${key.label}. " +
-        "Trick: the second-to-last flat names the key: ${key.short}."
 }
+
+/** The first time you meet a key: why it has its signs, then how to recognise it. */
+fun keyIntro(key: MajorKey): String =
+    if (key.count == 0) keyNameHint(key) + " Every other major key needs some sharps or flats."
+    else "The ${key.label} scale is ${key.scale}. To sound major it needs ${key.signatureNames}; instead of writing " +
+        "${if (Math.abs(key.count) == 1) "that sign" else "those signs"} every time, ${if (Math.abs(key.count) == 1) "it goes" else "they go"} " +
+        "once at the start of each line: the key signature. " + keyNameHint(key)
 
 /** For a note under a key signature: does the signature change it, and to what? */
 fun keyNoteHint(card: NoteCard): String {
@@ -90,7 +97,7 @@ fun keyNoteHint(card: NoteCard): String {
         "The key signature has ${p.letter.name}${if (s.accidental > 0) "♯" else "♭"}: every ${p.letter.name} is played " +
             "${s.letterLabel}, in every octave and both clefs. So this ${p.label} is ${s.label}."
     } else {
-        "${key.label} only changes ${key.signatureNames.replace("♯", "").replace("♭", "")}. " +
+        "${key.label} only changes ${key.signatureLetters}. " +
             "This note stays ${p.label}: ${fromLandmark(NoteCard(card.clef, p))}."
     }
 }
@@ -103,7 +110,18 @@ fun mistakeHint(card: NoteCard, givenMidi: Int): String {
     if (card.key != null && !card.askKey && card.sounding.accidental != 0 && givenMidi == card.pitch.midi) {
         val s = card.sounding
         return "You played ${card.pitch.letterLabel}, but the key signature makes every ${card.pitch.letter.name} ${article(s.letterLabel)} ${s.letterLabel}. " +
-            "Check the signature first: ${card.key.signatureNames}."
+            "Check the signature before you play."
+    }
+    if (card.askKey) {
+        // The usual slips: playing the last sign itself instead of the key it points to.
+        val key = card.key!!
+        val last = key.signature.lastOrNull()
+        if (last != null && Math.floorMod(givenMidi - Pitch.of(last, 4, Integer.signum(key.count)).midi, 12) == 0) {
+            val name = last.name + if (key.count > 0) "♯" else "♭"
+            return if (key.count > 0) "$name is the last sharp. The key is a half step higher: ${key.short}."
+            else if (key.count < -1) "$name is the last flat. The key is the flat before it: ${key.short}."
+            else keyNameHint(key)
+        }
     }
     if (card.key != null) return landmarkHint(card)
     val p = card.pitch
@@ -157,15 +175,15 @@ object Curriculum {
         Stage(BLACK_MIX, "Black keys mix", "Sharps, flats and their plain notes", emptyList()),
         // Keys in the order of the classic adult method books: C, G, F, D, B♭. Each key first
         // gets its own key-signature stage, then (separately) its main chords.
-        Stage("chordsC", "Chords in C", "Coming soon: C, F, G7", emptyList(), StageKind.COMING_SOON),
+        Stage("chordsC", "Chords in C", "Coming soon: I, IV, V7 (C, F, G7)", emptyList(), StageKind.COMING_SOON),
         keyStage(MajorKey.G, t("F4", "F5", "B4") + b("F3", "D3")),
-        Stage("chordsG", "Chords in G", "Coming soon: G, C, D7", emptyList(), StageKind.COMING_SOON),
+        Stage("chordsG", "Chords in G", "Coming soon: I, IV, V7 (G, C, D7)", emptyList(), StageKind.COMING_SOON),
         keyStage(MajorKey.F, t("B4", "E5") + b("B2", "B3", "A2")),
-        Stage("chordsF", "Chords in F", "Coming soon: F, B♭, C7", emptyList(), StageKind.COMING_SOON),
+        Stage("chordsF", "Chords in F", "Coming soon: I, IV, V7 (F, B♭, C7)", emptyList(), StageKind.COMING_SOON),
         keyStage(MajorKey.D, t("F4", "C5", "A4") + b("F3", "C3", "G2")),
-        Stage("chordsD", "Chords in D", "Coming soon: D, G, A7", emptyList(), StageKind.COMING_SOON),
+        Stage("chordsD", "Chords in D", "Coming soon: I, IV, V7 (D, G, A7)", emptyList(), StageKind.COMING_SOON),
         keyStage(MajorKey.BB, t("B4", "E5", "D5") + b("B2", "E3", "F3")),
-        Stage("chordsBb", "Chords in B♭", "Coming soon: B♭, E♭, F7", emptyList(), StageKind.COMING_SOON),
+        Stage("chordsBb", "Chords in B♭", "Coming soon: I, IV, V7 (B♭, E♭, F7)", emptyList(), StageKind.COMING_SOON),
         Stage(KEY_MIX, "Key signature mix", "Every key so far, and C", emptyList()),
         Stage("minor", "Minor keys", "Coming later", emptyList(), StageKind.COMING_SOON),
     )
@@ -190,8 +208,10 @@ object Curriculum {
      */
     private fun keyStage(key: MajorKey, notes: List<NoteCard>): Stage {
         val read = notes.map { it.copy(key = key) }
-        // Name the key first, then alternate: changed note, unchanged note.
-        val ordered = listOf(NoteCard.keyName(Clef.TREBLE, key)) + read.take(2) + NoteCard.keyName(Clef.BASS, key) + read.drop(2)
+        // Name the key first (in the treble, later in the bass, where the signs sit a line lower),
+        // then the notes. The first key stage also names C major, for contrast.
+        val contrast = if (key == MajorKey.G) listOf(NoteCard.keyName(Clef.TREBLE, MajorKey.C)) else emptyList()
+        val ordered = listOf(NoteCard.keyName(Clef.TREBLE, key)) + read.take(2) + contrast + NoteCard.keyName(Clef.BASS, key) + read.drop(2)
         return Stage("key${key.code}", "Key of ${key.short}", "${key.signatureWords.replaceFirstChar { it.uppercase() }}: ${key.signatureNames}", ordered)
     }
 

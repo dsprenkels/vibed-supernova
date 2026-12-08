@@ -111,14 +111,24 @@ enum class MajorKey(val code: String, val tonic: Letter, val tonicAccidental: In
         return if (n == 1) "$num $kind" else "$num ${kind}s"
     }
 
-    /** The signature's signs as names: "F♯, C♯". */
-    val signatureNames: String get() =
-        signature.joinToString(", ") { it.name + if (count > 0) "♯" else "♭" }
+    /** The signature's signs as names: "F♯ and C♯". */
+    val signatureNames: String get() = andList(signature.map { it.name + if (count > 0) "♯" else "♭" })
+
+    /** The letters it changes: "F and C". */
+    val signatureLetters: String get() = andList(signature.map { it.name })
+
+    /** The major scale of this key, as names: "G A B C D E F♯ G". */
+    val scale: String get() {
+        val start = tonic.ordinal
+        val notes = (0..7).map { Letter.entries[(start + it) % 7] }
+        return notes.joinToString(" ") { it.name + when (alter(it)) { 1 -> "♯"; -1 -> "♭"; else -> "" } }
+    }
 
     companion object {
         val SHARP_ORDER = listOf(Letter.F, Letter.C, Letter.G, Letter.D, Letter.A, Letter.E, Letter.B)
         val FLAT_ORDER = listOf(Letter.B, Letter.E, Letter.A, Letter.D, Letter.G, Letter.C, Letter.F)
         fun fromCode(code: String) = entries.first { it.code == code }
+        private fun andList(xs: List<String>) = if (xs.size <= 1) xs.joinToString("") else xs.dropLast(1).joinToString(", ") + " and " + xs.last()
     }
 }
 
@@ -147,7 +157,7 @@ data class NoteCard(val clef: Clef, val pitch: Pitch, val key: MajorKey? = null,
     /** A short name for lists and feedback: "F♯4", "F♯4 in G", "G major". */
     val label: String get() = when {
         askKey -> key!!.label
-        key != null -> "${sounding.label} in ${key.short}"
+        key != null -> "${sounding.label} in ${key.label}"
         else -> pitch.label
     }
 

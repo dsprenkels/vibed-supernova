@@ -80,10 +80,13 @@ fun NotePickerScreen(s: GameState, onBack: () -> Unit, onChange: (Set<String>?) 
                 }
                 Spacer(Modifier.height(6.dp))
                 // Plain notes by clef, then every key in the order of the map.
-                val sections = Clef.entries.map { clef ->
+                // With the key-signature preset on, the keys come first so you see what you picked.
+                val plain = Clef.entries.map { clef ->
                     (if (clef == Clef.TREBLE) "Treble clef" else "Bass clef") to
                         Curriculum.allNotes.filter { it.clef == clef && it.key == null }.sortedBy { it.pitch }
-                } + Curriculum.stages.filter { st -> st.newNotes.any { it.key != null } }.map { it.title to it.newNotes }
+                }
+                val keys = Curriculum.stages.filter { st -> st.newNotes.any { it.key != null } }.map { it.title to it.newNotes }
+                val sections = if (preset == PracticeNotes.Preset.KEYS) keys + plain else plain + keys
                 for ((title, notes) in sections) {
                     SectionTitle(title, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp))
                     for (row in notes.chunked(4)) {
@@ -138,7 +141,7 @@ private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifi
                 Spacer(Modifier.width(3.dp))
             }
             val star = if (card.key == null && Landmarks.of(card) != null) "★" else ""
-            Text(card.label + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black,
+            Text((if (card.key != null && !card.askKey) card.sounding.label else card.label) + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black,
                 fontSize = if (card.key != null) 12.sp else 15.sp, maxLines = 1)
         }
     }

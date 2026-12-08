@@ -10,7 +10,9 @@ class KeyTest {
     @Test fun signatures() {
         assertEquals(listOf(Letter.F, Letter.C), MajorKey.D.signature)
         assertEquals(listOf(Letter.B, Letter.E), MajorKey.BB.signature)
-        assertEquals("F♯, C♯", MajorKey.D.signatureNames)
+        assertEquals("F♯ and C♯", MajorKey.D.signatureNames)
+        assertEquals("G A B C D E F♯ G", MajorKey.G.scale)
+        assertEquals("B♭ C D E♭ F G A B♭", MajorKey.BB.scale)
         assertEquals("B♭ major", MajorKey.BB.label)
         assertEquals("two flats", MajorKey.BB.signatureWords)
         // The tricks the hints teach really hold.
@@ -26,7 +28,7 @@ class KeyTest {
         assertEquals(Pitch.parse("F#4"), f.sounding)
         assertTrue(f.accepts(66))
         assertFalse(f.accepts(65))
-        assertEquals("F♯4 in G", f.label)
+        assertEquals("F♯4 in G major", f.label)
         assertEquals(f, NoteCard.parse(f.id))
         val b = NoteCard(Clef.TREBLE, Pitch.parse("B4"), MajorKey.G)
         assertEquals(71, b.sounding.midi)
@@ -43,12 +45,17 @@ class KeyTest {
         assertFalse(k.accepts(47))
         assertTrue(keyNameHint(MajorKey.D).contains("C♯ → D"))
         assertTrue(keyNameHint(MajorKey.BB).contains("second-to-last flat"))
+        // Tapping the last sign instead of the key gets its own hint.
+        assertEquals("C♯ is the last sharp. The key is a half step higher: D.", mistakeHint(NoteCard.keyName(Clef.TREBLE, MajorKey.D), 61))
+        assertEquals("E♭ is the last flat. The key is the flat before it: B♭.", mistakeHint(k, 63))
+        assertTrue(keyIntro(MajorKey.G).startsWith("The G major scale is G A B C D E F♯ G."))
+        assertTrue(Curriculum.stage("keyG").newNotes.any { it.askKey && it.key == MajorKey.C })
     }
 
     @Test fun keyStages() {
         for (k in listOf(MajorKey.G, MajorKey.F, MajorKey.D, MajorKey.BB)) {
             val st = Curriculum.stage("key${k.code}")
-            assertEquals(2, st.newNotes.count { it.askKey })
+            assertEquals(2, st.newNotes.count { it.askKey && it.key == k })
             assertTrue(st.newNotes.count { !it.askKey && it.sounding.accidental != 0 } >= 2)
             assertTrue(st.newNotes.any { !it.askKey && it.sounding.accidental == 0 })
             // Every plain partner exists earlier, so it can be mixed in.

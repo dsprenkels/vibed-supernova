@@ -69,7 +69,7 @@ class ScreenshotTest {
         val marks = when {
             answer == null -> emptyMap()
             answer.correct -> mapOf(answer.givenMidi to KeyMark.right)
-            else -> mapOf(answer.givenMidi to KeyMark.wrong, card.pitch.midi to KeyMark.right)
+            else -> mapOf(answer.givenMidi to KeyMark.wrong, card.sounding.midi to KeyMark.right)
         }
         shoot(name) {
             LessonView(
