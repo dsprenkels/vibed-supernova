@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import nl.as8.vibed.supernova.core.Clef
 import nl.as8.vibed.supernova.core.MajorKey
 import nl.as8.vibed.supernova.core.NoteCard
+import nl.as8.vibed.supernova.core.Pitch
 
 /** How the shown note looks. */
 enum class NoteLook { PLAIN, RIGHT, WRONG }
@@ -89,13 +90,15 @@ fun GrandStaff(
                     NoteLook.WRONG -> Nova.ink
                 }
                 if (look == NoteLook.RIGHT) {
-                    drawCircle(Nova.teal.copy(alpha = 0.22f), g.sp * 1.6f, Offset(g.noteX, g.y(card.clef, card.position)))
+                    val mid = card.written.let { (it.first().diatonic + it.last().diatonic) / 2 }
+                    val span = card.written.let { it.last().diatonic - it.first().diatonic }
+                    drawCircle(Nova.teal.copy(alpha = 0.22f), g.sp * (1.6f + span * 0.25f), Offset(g.noteX, g.y(card.clef, card.clef.position(Pitch(mid)))))
                 }
                 drawNote(g, card, g.noteX, color)
                 if (noteLabel != null) {
                     val style = TextStyle(color = if (look == NoteLook.RIGHT) Nova.tealDark else Nova.pinkDark, fontSize = (g.sp * 0.95f / density).sp, fontWeight = FontWeight.Black)
                     val layout = measurer.measure(noteLabel, style)
-                    val y = g.y(card.clef, card.position)
+                    val y = if (card.chord != null) g.y(card.clef, card.clef.position(card.written.last())) - g.sp * 1.6f else g.y(card.clef, card.position)
                     drawText(layout, topLeft = Offset(g.noteX - g.sp * (leftExtent(card) + 0.3f) - layout.size.width, y - layout.size.height / 2f))
                 }
             }
@@ -172,8 +175,27 @@ private fun DrawScope.drawStaff(g: StaffGeometry) {
     withTransform({ translate(g.clefX, g.bassBottomY); scale(s, s, pivot = Offset.Zero) }) { drawPath(Glyphs.bass, Nova.ink) }
 }
 
-private fun DrawScope.drawNote(g: StaffGeometry, card: NoteCard, x: Float, color: Color, naturalSign: Boolean = false) =
-    drawWholeNote(card, x, g.y(card.clef, card.position), g.sp, color, Nova.paper, naturalSign) { pos -> g.y(card.clef, pos) }
+private fun DrawScope.drawNote(g: StaffGeometry, card: NoteCard, x: Float, color: Color, naturalSign: Boolean = false) {
+    if (card.chord != null) drawChord(card, x, g.sp, color, Nova.paper) { pos -> g.y(card.clef, pos) }
+    else drawWholeNote(card, x, g.y(card.clef, card.position), g.sp, color, Nova.paper, naturalSign) { pos -> g.y(card.clef, pos) }
+}
+
+/**
+ * A chord: whole notes stacked on one stem position. Two notes a step apart (a 2nd) can't
+ * sit on top of each other, so the upper one moves to the right, as in printed music.
+ */
+fun DrawScope.drawChord(card: NoteCard, x: Float, sp: Float, color: Color, paper: Color, yOf: (Int) -> Float) {
+    var prevPos: Int? = null
+    var prevShifted = false
+    for (p in card.chord!!.notes) {
+        val pos = card.clef.position(p)
+        val shift = prevPos != null && pos - prevPos == 1 && !prevShifted
+        val note = NoteCard(card.clef, p)
+        drawWholeNote(note, x + if (shift) sp * 1.7f else 0f, yOf(pos), sp, color, paper, yOf = yOf)
+        prevPos = pos
+        prevShifted = shift
+    }
+}
 
 /** How far left of the note centre the written note (with its sharp or flat) reaches, in staff spaces. */
 fun leftExtent(card: NoteCard): Float = if (card.pitch.accidental != 0) 2.6f else 1.6f

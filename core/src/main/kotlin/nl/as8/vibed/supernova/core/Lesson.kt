@@ -195,8 +195,12 @@ object Planner {
 }
 
 /** One answer given in a lesson. */
-data class Answer(val card: NoteCard, val givenMidi: Int, val ms: Long, val firstTry: Boolean) {
-    val correct: Boolean get() = card.accepts(givenMidi)
+/**
+ * One answer given in a lesson. [given] holds every key pressed (several for a chord);
+ * [givenMidi] is the last one. A Roman-numeral answer is a negative code ([Degree.answerCode]).
+ */
+data class Answer(val card: NoteCard, val givenMidi: Int, val ms: Long, val firstTry: Boolean, val given: List<Int> = listOf(givenMidi)) {
+    val correct: Boolean get() = card.acceptsAll(given)
 }
 
 /**
@@ -227,10 +231,13 @@ class LessonSession(val plan: LessonPlan, startHearts: Int) {
     val mistakes: Int get() = answers.count { !it.correct }
     val combo: Int get() = answers.takeLastWhile { it.correct }.size
 
-    fun answer(midi: Int, ms: Long): Answer {
+    fun answer(midi: Int, ms: Long): Answer = answerAll(listOf(midi), ms)
+
+    /** Answers with several keys at once: all the notes of a chord, in the order pressed. */
+    fun answerAll(midis: List<Int>, ms: Long): Answer {
         val card = queue.removeFirst()
         val first = asked.add(card)
-        val a = Answer(card, midi, ms, first)
+        val a = Answer(card, midis.last(), ms, first, midis)
         answers += a
         if (!a.correct) {
             missed += card

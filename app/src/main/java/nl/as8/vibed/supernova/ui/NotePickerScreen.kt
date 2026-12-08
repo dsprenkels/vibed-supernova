@@ -85,8 +85,13 @@ fun NotePickerScreen(s: GameState, onBack: () -> Unit, onChange: (Set<String>?) 
                     (if (clef == Clef.TREBLE) "Treble clef" else "Bass clef") to
                         Curriculum.allNotes.filter { it.clef == clef && it.key == null }.sortedBy { it.pitch }
                 }
-                val keys = Curriculum.stages.filter { st -> st.newNotes.any { it.key != null } }.map { it.title to it.newNotes }
-                val sections = if (preset == PracticeNotes.Preset.KEYS) keys + plain else plain + keys
+                val staged = Curriculum.stages.filter { st -> st.newNotes.any { it.key != null } }.map { it.title to it.newNotes }
+                val (chords, keys) = staged.partition { (_, n) -> n.any { it.chord != null } }
+                val sections = when (preset) {
+                    PracticeNotes.Preset.KEYS -> keys + chords + plain
+                    PracticeNotes.Preset.CHORDS -> chords + keys + plain
+                    else -> plain + keys + chords
+                }
                 for ((title, notes) in sections) {
                     SectionTitle(title, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp))
                     for (row in notes.chunked(4)) {
@@ -141,9 +146,23 @@ private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifi
                 Spacer(Modifier.width(3.dp))
             }
             val star = if (card.key == null && Landmarks.of(card) != null) "★" else ""
-            Text((if (card.key != null && !card.askKey) card.sounding.label else card.label) + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black,
+            Text(tileLabel(card) + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black,
                 fontSize = if (card.key != null) 12.sp else 15.sp, maxLines = 1)
         }
+    }
+}
+
+/** The short name under a tile: "F♯4", "G major", "G7 keys", "G7 name", "V7 in C". */
+private fun tileLabel(card: NoteCard): String {
+    val c = card.chord
+    return when {
+        c != null -> when (card.ask) {
+            nl.as8.vibed.supernova.core.ChordAsk.PLAY -> "${c.name} keys"
+            nl.as8.vibed.supernova.core.ChordAsk.NAME -> "${c.name} name"
+            nl.as8.vibed.supernova.core.ChordAsk.NUMERAL -> "${c.degree.roman} in ${c.key.short}"
+        }
+        card.key != null && !card.askKey -> card.sounding.label
+        else -> card.label
     }
 }
 
@@ -162,5 +181,6 @@ private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) 
     card.key?.let { drawKeySignature(it, card.clef, left + sp * 3.1f, sp, color, y) }
     if (card.askKey) return
     val x = left + (right - left) * (if (card.key != null && Math.abs(card.key!!.count) > 1) 0.76f else 0.68f)
-    drawWholeNote(card, x, y(card.position), sp, color, paper, yOf = y)
+    if (card.chord != null) drawChord(card, x - sp * 0.6f, sp, color, paper, y)
+    else drawWholeNote(card, x, y(card.position), sp, color, paper, yOf = y)
 }

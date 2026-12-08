@@ -31,6 +31,7 @@ object Landmarks {
  * landmark instead of counting lines from the bottom.
  */
 fun landmarkHint(card: NoteCard): String {
+    if (card.chord != null) return ChordHelp.about(card.chord)
     if (card.askKey) return keyNameHint(card.key!!)
     if (card.key != null) return keyNoteHint(card)
     if (card.pitch.accidental != 0) return accidentalHint(card)
@@ -107,6 +108,7 @@ fun keyNoteHint(card: NoteCard): String {
  * most common slip, so that one gets its own first sentence.
  */
 fun mistakeHint(card: NoteCard, givenMidi: Int): String {
+    if (card.chord != null) return ChordHelp.hint(card, givenMidi)
     if (card.key != null && !card.askKey && card.sounding.accidental != 0 && givenMidi == card.pitch.midi) {
         val s = card.sounding
         return "You played ${card.pitch.letterLabel}, but the key signature makes every ${card.pitch.letter.name} ${article(s.letterLabel)} ${s.letterLabel}. " +
@@ -175,16 +177,21 @@ object Curriculum {
         Stage(BLACK_MIX, "Black keys mix", "Sharps, flats and their plain notes", emptyList()),
         // Keys in the order of the classic adult method books: C, G, F, D, B♭. Each key first
         // gets its own key-signature stage, then (separately) its main chords.
-        Stage("chordsC", "Chords in C", "Coming soon: I, IV, V7 (C, F, G7)", emptyList(), StageKind.COMING_SOON),
+        // The left-hand chord positions of the classic adult method books: I, V7 (short form)
+        // and IV (2nd inversion) close together, in the bass clef. Written without sharps or
+        // flats: the key signature applies.
+        chordStage(MajorKey.C, i = "C3 E3 G3", v7 = "B2 F3 G3", iv = "C3 F3 A3"),
         keyStage(MajorKey.G, t("F4", "F5", "B4") + b("F3", "D3")),
-        Stage("chordsG", "Chords in G", "Coming soon: I, IV, V7 (G, C, D7)", emptyList(), StageKind.COMING_SOON),
+        chordStage(MajorKey.G, i = "G2 B2 D3", v7 = "F2 C3 D3", iv = "G2 C3 E3"),
         keyStage(MajorKey.F, t("B4", "E5") + b("B2", "B3", "A2")),
-        Stage("chordsF", "Chords in F", "Coming soon: I, IV, V7 (F, B♭, C7)", emptyList(), StageKind.COMING_SOON),
+        chordStage(MajorKey.F, i = "F2 A2 C3", v7 = "E2 B2 C3", iv = "F2 B2 D3"),
+        inversionStage(),
         keyStage(MajorKey.D, t("F4", "C5", "A4") + b("F3", "C3", "G2")),
-        Stage("chordsD", "Chords in D", "Coming soon: I, IV, V7 (D, G, A7)", emptyList(), StageKind.COMING_SOON),
+        chordStage(MajorKey.D, i = "D3 F3 A3", v7 = "C3 G3 A3", iv = "D3 G3 B3"),
         keyStage(MajorKey.BB, t("B4", "E5", "D5") + b("B2", "E3", "F3")),
-        Stage("chordsBb", "Chords in B♭", "Coming soon: I, IV, V7 (B♭, E♭, F7)", emptyList(), StageKind.COMING_SOON),
+        chordStage(MajorKey.BB, i = "B2 D3 F3", v7 = "A2 E3 F3", iv = "B2 E3 G3"),
         Stage(KEY_MIX, "Key signature mix", "Every key so far, and C", emptyList()),
+        Stage(CHORD_MIX, "Chord mix", "I, IV and V7 in every key so far", emptyList()),
         Stage("minor", "Minor keys", "Coming later", emptyList(), StageKind.COMING_SOON),
     )
 
@@ -201,6 +208,43 @@ object Curriculum {
 
     const val BLACK_MIX = "blackmix"
     const val KEY_MIX = "keymix"
+    const val CHORD_MIX = "chordmix"
+
+    private fun notes(s: String) = s.split(" ").map { Pitch.parse(it) }
+
+    /**
+     * A key's main chords in the left-hand position: for each of I, V7 and IV, first play
+     * it, then name it (tap the root), then say its Roman numeral.
+     */
+    private fun chordStage(key: MajorKey, i: String, v7: String, iv: String): Stage {
+        val chords = listOf(
+            ChordSpec(key, Degree.I, 0, notes(i)),
+            ChordSpec(key, Degree.V7, 1, notes(v7), handPosition = true),
+            ChordSpec(key, Degree.IV, 2, notes(iv)),
+        )
+        val cards = chords.flatMap { c -> ChordAsk.entries.map { NoteCard.chord(Clef.BASS, c, it) } }
+        val names = chords.joinToString(", ") { it.name }
+        return Stage("chords${key.code}", "Chords in ${key.short}", "I, IV, V7: $names", cards)
+    }
+
+    /**
+     * The three main chords of C (C, F and G) in root position and both inversions, in the
+     * treble: play each, and name the inverted ones by their root.
+     */
+    private fun inversionStage(): Stage {
+        val shapes = listOf(
+            Degree.I to listOf("C4 E4 G4", "E4 G4 C5", "G4 C5 E5"),
+            Degree.IV to listOf("F4 A4 C5", "A4 C5 F5", "C5 F5 A5"),
+            Degree.V to listOf("G4 B4 D5", "B4 D5 G5", "D5 G5 B5"),
+        )
+        val cards = shapes.flatMap { (d, vs) ->
+            vs.mapIndexed { inv, n -> ChordSpec(MajorKey.C, d, inv, notes(n)) }.flatMap { c ->
+                listOf(NoteCard.chord(Clef.TREBLE, c, ChordAsk.PLAY)) +
+                    if (c.inversion > 0) listOf(NoteCard.chord(Clef.TREBLE, c, ChordAsk.NAME)) else emptyList()
+            }
+        }
+        return Stage("inversions", "Inversions", "C, F and G turned around", cards)
+    }
 
     /**
      * A key-signature stage: name the key (in both clefs), then [notes] read under its
@@ -221,7 +265,7 @@ object Curriculum {
      * signature next to a note under one.
      */
     fun partnerOf(card: NoteCard): NoteCard? = when {
-        card.askKey -> null
+        card.askKey || card.chord != null -> null
         card.key != null -> NoteCard(card.clef, card.pitch)
         card.pitch.accidental != 0 -> NoteCard(card.clef, card.pitch.natural)
         else -> null
@@ -234,7 +278,8 @@ object Curriculum {
     fun mixPool(stage: Stage): List<NoteCard> {
         val focus = when (stage.id) {
             BLACK_MIX -> stage("sharps").newNotes + stage("flats").newNotes
-            KEY_MIX -> stages.take(indexOf(KEY_MIX)).flatMap { it.newNotes }.filter { it.key != null }
+            KEY_MIX -> stages.take(indexOf(KEY_MIX)).flatMap { it.newNotes }.filter { it.key != null && it.chord == null }
+            CHORD_MIX -> stages.take(indexOf(CHORD_MIX)).flatMap { it.newNotes }.filter { it.chord != null }
             else -> return notesUpTo(stage.id)
         }
         return focus + focus.mapNotNull { partnerOf(it) }.distinct()

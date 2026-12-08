@@ -137,25 +137,56 @@ enum class MajorKey(val code: String, val tonic: Letter, val tonicAccidental: In
  * different), optionally under a key signature [key]. With [askKey], the card shows only the
  * signature and asks which major key it is: tap the key's own note, in any octave.
  */
-data class NoteCard(val clef: Clef, val pitch: Pitch, val key: MajorKey? = null, val askKey: Boolean = false) {
+data class NoteCard(
+    val clef: Clef,
+    val pitch: Pitch,
+    val key: MajorKey? = null,
+    val askKey: Boolean = false,
+    /** For a chord card: the chord, and what is asked about it. [pitch] is then its lowest note. */
+    val chord: ChordSpec? = null,
+    val ask: ChordAsk = ChordAsk.PLAY,
+) {
     val id: String get() = when {
+        chord != null -> "${clef.code}:chord@${chord.code}@${ask.code}"
         askKey -> "${clef.code}:key@${key!!.code}"
         key != null -> "${clef.code}:${pitch.name}@${key.code}"
         else -> "${clef.code}:${pitch.name}"
     }
     val position: Int get() = clef.position(pitch)
-    val ledgerLines: List<Int> get() = if (askKey) emptyList() else Clef.ledgerLines(position)
+    val ledgerLines: List<Int> get() = when {
+        askKey -> emptyList()
+        chord != null -> chord.notes.flatMap { Clef.ledgerLines(clef.position(it)) }.distinct()
+        else -> Clef.ledgerLines(position)
+    }
+
+    /** Every written note: one, or all notes of a chord. */
+    val written: List<Pitch> get() = chord?.notes ?: listOf(pitch)
+
+    /** Every key to play: one, or all keys of a chord (signature applied). */
+    val playMidis: List<Int> get() = chord?.sounding?.map { it.midi } ?: listOf(sounding.midi)
 
     /** What you play: the written note with the key signature applied. */
     val sounding: Pitch get() =
         if (key != null && !askKey && pitch.accidental == 0) Pitch(pitch.diatonic, key.alter(pitch.letter)) else pitch
 
     /** Whether pressing [midi] is right. */
-    fun accepts(midi: Int): Boolean =
-        if (askKey) Math.floorMod(midi - sounding.midi, 12) == 0 else midi == sounding.midi
+    fun accepts(midi: Int): Boolean = when {
+        chord != null -> when (ask) {
+            ChordAsk.PLAY -> midi in playMidis
+            ChordAsk.NAME -> Math.floorMod(midi - chord.root.midi, 12) == 0
+            ChordAsk.NUMERAL -> midi == chord.degree.answerCode
+        }
+        askKey -> Math.floorMod(midi - sounding.midi, 12) == 0
+        else -> midi == sounding.midi
+    }
+
+    /** For a chord to play: right only when exactly its keys were pressed. */
+    fun acceptsAll(midis: List<Int>): Boolean =
+        if (chord != null && ask == ChordAsk.PLAY) midis.toSet() == playMidis.toSet() else midis.size == 1 && accepts(midis[0])
 
     /** A short name for lists and feedback: "F♯4", "F♯4 in G", "G major". */
     val label: String get() = when {
+        chord != null -> chord.title
         askKey -> key!!.label
         key != null -> "${sounding.label} in ${key.label}"
         else -> pitch.label
@@ -165,12 +196,17 @@ data class NoteCard(val clef: Clef, val pitch: Pitch, val key: MajorKey? = null,
         fun parse(id: String): NoteCard {
             val (c, rest) = id.split(":")
             val clef = Clef.fromCode(c)
+            if (rest.startsWith("chord@")) {
+                val (_, code, ask) = rest.split("@")
+                return chord(clef, ChordSpec.parse(code), ChordAsk.fromCode(ask))
+            }
             val at = rest.indexOf('@')
             if (at < 0) return NoteCard(clef, Pitch.parse(rest))
             val key = MajorKey.fromCode(rest.substring(at + 1))
             val p = rest.substring(0, at)
             return if (p == "key") keyName(clef, key) else NoteCard(clef, Pitch.parse(p), key)
         }
+        fun chord(clef: Clef, c: ChordSpec, ask: ChordAsk) = NoteCard(clef, c.notes.first(), c.key, chord = c, ask = ask)
         fun treble(p: String) = NoteCard(Clef.TREBLE, Pitch.parse(p))
         fun bass(p: String) = NoteCard(Clef.BASS, Pitch.parse(p))
 

@@ -8,16 +8,17 @@ package nl.as8.vibed.supernova.core
  */
 class KeyboardWindows(cards: List<NoteCard>) {
     private val windows: Map<Clef, List<IntRange>> = Clef.entries.associateWith { clef ->
-        val d = cards.filter { it.clef == clef }.map { it.pitch.diatonic }
+        val d = cards.filter { it.clef == clef }.flatMap { c -> c.written.map { it.diatonic } }
         if (d.isEmpty()) listOf(home(clef)) else fit(d.min(), d.max())
     }
 
     /** The window (diatonic numbers of the lowest and highest white key) for [card]. */
     fun forCard(card: NoteCard): IntRange {
         val ws = windows.getValue(card.clef)
-        val d = card.pitch.diatonic
-        // Prefer the window where the note sits furthest from the edge.
-        return ws.filter { d in it }.maxByOrNull { minOf(d - it.first, it.last - d) } ?: ws.first()
+        val lo = card.written.minOf { it.diatonic }
+        val hi = card.written.maxOf { it.diatonic }
+        // Prefer the window where the note (or chord) sits furthest from the edge.
+        return ws.filter { lo in it && hi in it }.maxByOrNull { minOf(lo - it.first, it.last - hi) } ?: ws.first()
     }
 
     companion object {

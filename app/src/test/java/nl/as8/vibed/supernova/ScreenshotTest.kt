@@ -66,11 +66,7 @@ class ScreenshotTest {
     private fun lesson(name: String, card: NoteCard, answer: Answer?, kind: LessonKind = LessonKind.LESSON, scaffold: Boolean = true, blackKeys: Boolean = false) {
         val range = nl.as8.vibed.supernova.core.KeyboardWindows(Curriculum.notesUpTo("bass") + card).forCard(card)
             .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }
-        val marks = when {
-            answer == null -> emptyMap()
-            answer.correct -> mapOf(answer.givenMidi to KeyMark.right)
-            else -> mapOf(answer.givenMidi to KeyMark.wrong, card.sounding.midi to KeyMark.right)
-        }
+        val marks = nl.as8.vibed.supernova.ui.answerMarks(answer, range)
         shoot(name) {
             LessonView(
                 kind = kind, progress = 0.35f, hearts = 4, combo = 4, score = 17, secondsLeft = 38,
@@ -241,6 +237,39 @@ class ScreenshotTest {
         nl.as8.vibed.supernova.ui.NotePickerScreen(progressed.copy(practiceNotes = nl.as8.vibed.supernova.core.PracticeNotes.of(
             nl.as8.vibed.supernova.core.PracticeNotes.Preset.KEYS),
             memory = progressed.memory + Curriculum.stage("keyG").newNotes.associate { it.id to nl.as8.vibed.supernova.core.NoteMemory(box = 1) }), {}, {})
+    }
+
+    private fun chordCard(stage: String, i: Int) = Curriculum.stage(stage).newNotes[i]
+
+    @Test fun introChord() = introShot("41-intro-chord-g7", chordCard("chordsC", 3))
+
+    @Test fun chordPlayQuestion() = lesson("42-lesson-play-chord", chordCard("chordsG", 3), null, blackKeys = true)
+
+    @Test fun chordPlayWrong() = chordCard("chordsG", 3).let { c ->
+        lesson("43-lesson-play-chord-wrong", c, Answer(c, 53, 4200, true, listOf(50, 53)), blackKeys = true)
+    }
+
+    @Test fun chordNumeral() = lesson("44-lesson-numeral", chordCard("chordsF", 8), null, blackKeys = true)
+
+    @Test fun chordNumeralWrong() = chordCard("chordsF", 8).let { c ->
+        lesson("45-lesson-numeral-wrong", c, Answer(c, nl.as8.vibed.supernova.core.Degree.V7.answerCode, 3000, true), blackKeys = true)
+    }
+
+    @Test fun chordNameRight() = chordCard("inversions", 4).let { c ->
+        lesson("46-lesson-name-inversion-right", c, Answer(c, 60, 2100, true), blackKeys = true)
+    }
+
+    @Test fun homeChords() = shoot("47-home-chords-in-c") {
+        val before = Curriculum.notesUpTo("blackmix").associate { it.id to nl.as8.vibed.supernova.core.NoteMemory(box = 3) }
+        val mixes = Curriculum.stages.filter { it.newNotes.isEmpty() }.associate { it.id to 2 }
+        HomeScreen(progressed.copy(memory = before, stageLessons = mixes, unlockedUpTo = Curriculum.indexOf("chordsC"), selectedStage = "chordsC"),
+            now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun notePickerChords() = shoot("48-practice-notes-chords") {
+        nl.as8.vibed.supernova.ui.NotePickerScreen(progressed.copy(practiceNotes = nl.as8.vibed.supernova.core.PracticeNotes.of(
+            nl.as8.vibed.supernova.core.PracticeNotes.Preset.CHORDS),
+            memory = progressed.memory + Curriculum.stage("chordsC").newNotes.associate { it.id to nl.as8.vibed.supernova.core.NoteMemory(box = 1) }), {}, {})
     }
 
     @Test fun skipAheadPassed() = shoot("19-result-skip-passed") {

@@ -65,11 +65,10 @@ class KeyTest {
         assertTrue(mix.any { it.askKey } && mix.any { it.key == null })
     }
 
-    @Test fun comingSoonStagesDontBlock() {
-        val before = Curriculum.notesUpTo("keyG").filter { it.key == null }.associate { it.id to NoteMemory(box = 2) }
+    @Test fun keyOfGOpensAfterChordsInC() {
+        val before = Curriculum.notesUpTo("chordsC").associate { it.id to NoteMemory(box = 2) }
         val mixes = Curriculum.stages.filter { it.newNotes.isEmpty() }.associate { it.id to 2 }
         val s = GameState(memory = before, stageLessons = mixes)
-        // "Chords in C" is coming soon; the key of G opens anyway.
         assertTrue(Progress.isUnlocked(s, Curriculum.stage("keyG")))
         assertEquals("keyG", Progress.frontier(s).id)
         val plan = Planner.plan(s, LessonKind.LESSON, Curriculum.stage("keyG"), 0L, Random(2))

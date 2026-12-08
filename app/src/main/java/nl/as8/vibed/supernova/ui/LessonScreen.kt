@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import nl.as8.vibed.supernova.core.Answer
+import nl.as8.vibed.supernova.core.ChordAsk
+import nl.as8.vibed.supernova.core.Degree
 import nl.as8.vibed.supernova.core.KeyboardWindows
 import nl.as8.vibed.supernova.core.GameState
 import nl.as8.vibed.supernova.core.Landmarks
@@ -82,7 +85,39 @@ fun blackName(card: NoteCard): Map<Int, String> =
     if (card.sounding.accidental != 0) mapOf(card.sounding.midi to card.sounding.letterLabel) else emptyMap()
 
 /** Black keys can be tapped once sharps and flats are part of the lesson. */
-fun needsBlackKeys(cards: List<NoteCard>) = cards.any { it.sounding.accidental != 0 }
+fun needsBlackKeys(cards: List<NoteCard>) = cards.any { c -> c.playMidis.any { Pitch.whiteKeyForMidi(it) == null } }
+
+/** Key colours after an answer: what you pressed, and where the right keys were. */
+fun answerMarks(a: Answer?, range: Pair<Pitch, Pitch>): Map<Int, Color> {
+    if (a == null) return emptyMap()
+    val card = a.card
+    val chord = card.chord
+    return when {
+        chord != null && card.ask == ChordAsk.NUMERAL -> emptyMap()
+        chord != null && card.ask == ChordAsk.PLAY ->
+            a.given.filter { it !in card.playMidis }.associateWith { KeyMark.wrong } + card.playMidis.associateWith { KeyMark.right }
+        a.correct -> mapOf(a.givenMidi to KeyMark.right)
+        // "Any octave" answers: show every right key.
+        card.askKey || card.ask == ChordAsk.NAME && chord != null ->
+            mapOf(a.givenMidi to KeyMark.wrong) + (range.first.midi..range.second.midi).filter { card.accepts(it) }.associateWith { KeyMark.right }
+        else -> mapOf(a.givenMidi to KeyMark.wrong, card.sounding.midi to KeyMark.right)
+    }
+}
+
+/** The line above the staff: what to do with this card. */
+fun promptFor(card: NoteCard, kind: LessonKind): String {
+    val c = card.chord
+    return when {
+        c != null && card.ask == ChordAsk.PLAY -> "Play this chord"
+        c != null && card.ask == ChordAsk.NAME -> "Which chord? Tap its root"
+        c != null -> "Which chord in ${c.key.label}?"
+        card.askKey -> "Which major key?"
+        kind == LessonKind.SPEED -> "Speed round"
+        kind == LessonKind.REVIEW -> "Practice"
+        kind == LessonKind.TEST_OUT -> "Skip-ahead test"
+        else -> "Play this note"
+    }
+}
 
 private val PRAISE = listOf("Nice!", "Great!", "Yes!", "Spot on!", "Stellar!", "Nailed it!")
 
@@ -103,6 +138,8 @@ fun LessonScreen(
     var tick by remember(plan) { mutableIntStateOf(0) } // forces recomposition after answers
     var speedEndsAt by remember(plan) { mutableLongStateOf(0L) }
     var nowMs by remember(plan) { mutableLongStateOf(clock()) }
+    // Keys pressed so far for a chord: it is answered when all its keys are down, or on a wrong one.
+    var taps by remember(plan) { mutableStateOf(listOf<Int>()) }
     val windows = remember(plan) { KeyboardWindows(plan.questions + plan.intro) }
     // Once you know sharps and flats, black keys always count, so a tap means what it says.
     val blackKeys = remember(plan) { needsBlackKeys(plan.questions + plan.intro + game.introducedCards) }
@@ -131,6 +168,7 @@ fun LessonScreen(
 
     fun next() {
         last = null
+        taps = emptyList()
         shownAt = clock()
         if (session.finished) onDone(session)
     }
@@ -146,11 +184,7 @@ fun LessonScreen(
 
     tick.let { } // read so answers recompose
     val card = a?.card ?: session.current ?: return
-    val marks = when {
-        a == null -> emptyMap()
-        a.correct -> mapOf(a.givenMidi to KeyMark.right)
-        else -> mapOf(a.givenMidi to KeyMark.wrong, a.card.sounding.midi to KeyMark.right)
-    }
+    val marks = if (a == null) taps.associateWith { KeyMark.right } else answerMarks(a, rangeFor(card))
     LessonView(
         kind = plan.kind,
         progress = if (isSpeed) 1f - ((speedEndsAt - nowMs).coerceAtLeast(0) / (SPEED_SECONDS * 1000f))
@@ -170,8 +204,17 @@ fun LessonScreen(
         blackKeys = blackKeys,
         blackNames = if (a != null && !a.correct) blackName(a.card) else emptyMap(),
         onKey = { midi ->
-            if (last == null) {
-                onKeySound(midi)
+            if (last == null && card.chord != null && card.ask == ChordAsk.PLAY) {
+                if (midi >= 0) onKeySound(midi)
+                if (midi !in taps) {
+                    taps = taps + midi
+                    if (midi !in card.playMidis || taps.toSet() == card.playMidis.toSet()) {
+                        last = session.answerAll(taps, clock() - shownAt)
+                        tick++
+                    }
+                }
+            } else if (last == null) {
+                if (midi >= 0) onKeySound(midi)
                 last = session.answer(midi, clock() - shownAt)
                 tick++
             }
@@ -231,11 +274,7 @@ fun LessonView(
                     when {
                         ok -> praise
                         answer != null && isSpeed -> "It was ${card.label}"
-                        card.askKey -> "Which major key?"
-                        kind == LessonKind.SPEED -> "Speed round"
-                        kind == LessonKind.REVIEW -> "Practice"
-                        kind == LessonKind.TEST_OUT -> "Skip-ahead test"
-                        else -> "Play this note"
+                        else -> promptFor(card, kind)
                     },
                     color = when { ok -> Nova.teal; answer != null && isSpeed -> Nova.red; else -> Nova.text },
                     fontWeight = FontWeight.Black, fontSize = 22.sp,
@@ -263,9 +302,13 @@ fun LessonView(
                 card,
                 Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp),
                 look = look,
-                ghost = if (answer != null && !answer.correct) ghostFor(card, answer.givenMidi) else null,
+                ghost = if (answer != null && !answer.correct && card.chord == null) ghostFor(card, answer.givenMidi) else null,
                 scaffold = scaffold,
-                noteLabel = if (answer != null && !isSpeed) (if (card.askKey) card.key!!.label else card.sounding.label) else null,
+                noteLabel = if (answer != null && !isSpeed) when {
+                    card.chord != null -> card.chord!!.name
+                    card.askKey -> card.key!!.label
+                    else -> card.sounding.label
+                } else null,
             )
             // After a mistake the explanation slides in between the staff and the keys,
             // so both stay visible.
@@ -277,13 +320,41 @@ fun LessonView(
                 if (answer != null) FeedbackPanel(answer, onContinue)
             }
             Spacer(Modifier.height(8.dp))
+            if (card.chord != null && card.ask == ChordAsk.NUMERAL) {
+                NumeralChoices(card, answer, Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 14.dp), onKey)
+            } else {
             // One fixed window per clef: no scrolling, it only slides when the clef changes.
-            LessonKeyboard(
-                range.first, range.second,
-                Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 4.dp),
-                labels = labels, marks = marks, enabled = answer == null, blackKeys = blackKeys, blackNames = blackNames, onKey = onKey,
-            )
+                LessonKeyboard(
+                    range.first, range.second,
+                    Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 4.dp),
+                    labels = labels, marks = marks, enabled = answer == null, blackKeys = blackKeys, blackNames = blackNames, onKey = onKey,
+                )
+            }
         }
+    }
+}
+
+/** I, IV and V7 as three big buttons, for "which chord in this key?". */
+@Composable
+private fun NumeralChoices(card: NoteCard, answer: Answer?, modifier: Modifier, onPick: (Int) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.Center) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (d in listOf(Degree.I, Degree.IV, Degree.V7)) {
+                val right = card.chord!!.degree == d
+                val (face, lip) = when {
+                    answer == null -> Nova.violet to Nova.violetDark
+                    right -> Nova.teal to Nova.tealDark
+                    answer.givenMidi == d.answerCode -> Nova.red to Nova.redDark
+                    else -> Nova.panelHi to Nova.panelLo
+                }
+                ChunkyButton(d.roman, { if (answer == null) onPick(d.answerCode) }, Modifier.weight(1f), color = face, lip = lip, height = 72.dp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Count up the ${card.chord!!.key.label} scale: I is the home note, IV the 4th, V the 5th.",
+            Modifier.fillMaxWidth(), color = Nova.textDim, fontSize = 14.sp, textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -318,12 +389,16 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Nova.novaBrush).padding(horizontal = 10.dp, vertical = 4.dp),
-                ) { Text(if (card.askKey) "NEW KEY" else "NEW NOTE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp) }
+                ) { Text(when { card.chord != null -> "NEW CHORD"; card.askKey -> "NEW KEY"; else -> "NEW NOTE" }, color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp) }
                 Grow()
                 Text("${index + 1} of $count", color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
             Text(
                 when {
+                    card.chord != null -> when (card.ask) {
+                        ChordAsk.NUMERAL -> "${card.chord!!.name} is ${card.chord!!.degree.roman}"
+                        else -> "${card.chord!!.name} · ${card.chord!!.degree.roman}"
+                    }
                     card.askKey -> card.key!!.label
                     card.key != null -> card.sounding.label
                     else -> landmark?.title ?: card.pitch.label
@@ -332,6 +407,11 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             )
             Text(
                 when {
+                    card.chord != null -> when (card.ask) {
+                        ChordAsk.PLAY -> "Play all its keys: ${card.chord!!.played} (${card.chord!!.inversionName})"
+                        ChordAsk.NAME -> "Name it: tap its root, ${card.chord!!.root.letterLabel}, in any octave"
+                        ChordAsk.NUMERAL -> "Its number in ${card.chord!!.key.label}: ${card.chord!!.degree.roman}"
+                    }
                     card.askKey -> "${card.key!!.signatureWords.replaceFirstChar { it.uppercase() }} · tap ${card.key!!.short}, the home note (tonic), in any octave"
                     card.key != null -> "Written ${card.pitch.label}, in ${card.key!!.label} (${card.clef.label} clef)"
                     card.pitch.accidental != 0 -> "Say \"${spoken(card.pitch)}\" · ${card.clef.label} clef"
@@ -340,7 +420,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
                 Modifier.padding(horizontal = 20.dp), color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 15.sp,
             )
             Spacer(Modifier.height(10.dp))
-            GrandStaff(card, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), look = NoteLook.RIGHT, scaffold = true, noteLabel = if (card.askKey) null else card.sounding.label)
+            GrandStaff(card, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), look = NoteLook.RIGHT, scaffold = true, noteLabel = when { card.chord != null -> card.chord!!.name; card.askKey -> null; else -> card.sounding.label })
             Spacer(Modifier.height(10.dp))
             Text(
                 if (card.askKey) keyIntro(card.key!!) else landmarkHint(card), Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -350,7 +430,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             LessonKeyboard(
                 range.first, range.second,
                 Modifier.fillMaxWidth().height(172.dp).padding(horizontal = 6.dp),
-                labels = true, marks = (range.first.midi..range.second.midi).filter { card.accepts(it) }.associateWith { KeyMark.right }, blackKeys = blackKeys, blackNames = blackName(card), onKey = onKeySound,
+                labels = true, marks = (if (card.chord != null) card.playMidis else (range.first.midi..range.second.midi).filter { card.accepts(it) }).associateWith { KeyMark.right }, blackKeys = blackKeys, blackNames = blackName(card), onKey = onKeySound,
             )
             Spacer(Modifier.height(12.dp))
             ChunkyButton("Got it", onNext, Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = Nova.teal, lip = Nova.tealDark, textColor = Nova.spaceDeep)
