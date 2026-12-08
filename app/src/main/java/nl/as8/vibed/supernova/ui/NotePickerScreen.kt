@@ -152,5 +152,5 @@ private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) 
     val clef = if (card.clef == Clef.TREBLE) Glyphs.treble else Glyphs.bass
     withTransform({ translate(left + sp * 0.2f, y(0)); scale(s, s, pivot = Offset.Zero) }) { drawPath(clef, color) }
     val x = left + (right - left) * 0.68f
-    drawWholeNote(card, x, y(card.position), sp, color, paper, y)
+    drawWholeNote(card, x, y(card.position), sp, color, paper, yOf = y)
 }
