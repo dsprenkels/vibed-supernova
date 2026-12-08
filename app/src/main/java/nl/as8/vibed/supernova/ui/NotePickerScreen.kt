@@ -156,7 +156,7 @@ private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) 
     val s = sp / Glyphs.STAFF_SPACE
     val clef = if (card.clef == Clef.TREBLE) Glyphs.treble else Glyphs.bass
     withTransform({ translate(left + sp * 0.2f, y(0)); scale(s, s, pivot = Offset.Zero) }) { drawPath(clef, color) }
-    card.key?.let { drawKeySignature(it, card.clef, left + sp * 2.7f, sp, color, y) }
+    card.key?.let { drawKeySignature(it, card.clef, left + sp * 3.1f, sp, color, y) }
     if (card.askKey) return
     val x = left + (right - left) * (if (card.key != null && Math.abs(card.key!!.count) > 1) 0.76f else 0.68f)
     drawWholeNote(card, x, y(card.position), sp, color, paper, yOf = y)

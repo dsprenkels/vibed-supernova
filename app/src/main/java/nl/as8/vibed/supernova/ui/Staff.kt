@@ -65,7 +65,7 @@ fun GrandStaff(
                 }
             }
             card?.key?.let { key ->
-                for (clef in Clef.entries) drawKeySignature(key, clef, g.clefX + g.sp * 2.9f, g.sp, Nova.ink) { g.y(clef, it) }
+                for (clef in Clef.entries) drawKeySignature(key, clef, g.clefX + g.sp * 3.5f, g.sp, Nova.ink) { g.y(clef, it) }
             }
             // The key you pressed; a plain note next to a sharp or flat gets a ♮ so the difference shows.
             if (ghost != null) {
