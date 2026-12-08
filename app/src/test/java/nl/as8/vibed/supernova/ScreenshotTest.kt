@@ -95,7 +95,7 @@ class ScreenshotTest {
     @Test fun intro() = shoot("04-intro-treble-g") {
         val card = NoteCard.treble("G4")
         IntroView(card, 0, 3, nl.as8.vibed.supernova.core.KeyboardWindows(Curriculum.stages[0].newNotes).forCard(card)
-            .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }, {}, {})
+            .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }, {}) {}
     }
 
     @Test fun question() = lesson("05-lesson-question", NoteCard.treble("A4"), null)
