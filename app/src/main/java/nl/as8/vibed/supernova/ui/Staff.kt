@@ -63,7 +63,11 @@ fun GrandStaff(
                     drawText(layout, topLeft = Offset(x, y - layout.size.height / 2f))
                 }
             }
-            if (ghost != null) drawNote(g, ghost, g.noteX + g.sp * 2.8f, Nova.red.copy(alpha = 0.45f))
+            // The key you pressed; a plain note next to a sharp or flat gets a ♮ so the difference shows.
+            if (ghost != null) {
+                val nat = card != null && card.pitch.accidental != 0 && ghost.pitch.accidental == 0
+                drawNote(g, ghost, g.noteX + g.sp * (if (nat) 3.8f else 2.8f), Nova.red.copy(alpha = 0.45f), nat)
+            }
             if (card != null) {
                 val color = when (look) {
                     NoteLook.PLAIN -> Nova.ink
@@ -133,24 +137,28 @@ private fun DrawScope.drawStaff(g: StaffGeometry) {
     withTransform({ translate(g.clefX, g.bassBottomY); scale(s, s, pivot = Offset.Zero) }) { drawPath(Glyphs.bass, Nova.ink) }
 }
 
-private fun DrawScope.drawNote(g: StaffGeometry, card: NoteCard, x: Float, color: Color) =
-    drawWholeNote(card, x, g.y(card.clef, card.position), g.sp, color, Nova.paper) { pos -> g.y(card.clef, pos) }
+private fun DrawScope.drawNote(g: StaffGeometry, card: NoteCard, x: Float, color: Color, naturalSign: Boolean = false) =
+    drawWholeNote(card, x, g.y(card.clef, card.position), g.sp, color, Nova.paper, naturalSign) { pos -> g.y(card.clef, pos) }
 
 /** How far left of the note centre the written note (with its sharp or flat) reaches, in staff spaces. */
-fun leftExtent(card: NoteCard): Float = if (card.pitch.accidental != 0) 2.4f else 1.4f
+fun leftExtent(card: NoteCard): Float = if (card.pitch.accidental != 0) 2.6f else 1.4f
 
 /**
  * A whole note at ([x], [y]) with its ledger lines and, for a sharp or flat, the sign in
  * front of it. [yOf] gives the height of a staff position; [paper] fills the hole.
  */
-fun DrawScope.drawWholeNote(card: NoteCard, x: Float, y: Float, sp: Float, color: Color, paper: Color, yOf: (Int) -> Float) {
+fun DrawScope.drawWholeNote(card: NoteCard, x: Float, y: Float, sp: Float, color: Color, paper: Color, naturalSign: Boolean = false, yOf: (Int) -> Float) {
     val line = maxOf(1.2f, sp * 0.1f)
     for (lp in card.ledgerLines) {
         val ly = yOf(lp)
         drawLine(color, Offset(x - sp * 1.35f, ly), Offset(x + sp * 1.35f, ly), line * 1.3f)
     }
-    if (card.pitch.accidental != 0) {
-        val (glyph, w) = if (card.pitch.accidental > 0) Glyphs.sharp to Glyphs.SHARP_W else Glyphs.flat to Glyphs.FLAT_W
+    if (card.pitch.accidental != 0 || naturalSign) {
+        val (glyph, w) = when {
+            card.pitch.accidental > 0 -> Glyphs.sharp to Glyphs.SHARP_W
+            card.pitch.accidental < 0 -> Glyphs.flat to Glyphs.FLAT_W
+            else -> Glyphs.natural to Glyphs.NATURAL_W
+        }
         val s = sp / Glyphs.STAFF_SPACE
         // Just left of the note, clear of the ledger lines' ends.
         withTransform({ translate(x - sp * 1.05f - w * s - sp * 0.25f, y); scale(s, s, pivot = Offset.Zero) }) { drawPath(glyph, color) }

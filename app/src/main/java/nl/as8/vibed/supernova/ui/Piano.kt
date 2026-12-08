@@ -56,10 +56,13 @@ private class KeyLayout(val low: Pitch, val count: Int, val keyW: Float, val hei
     fun hit(o: Offset): Int? {
         // With only white-key answers, a tap on a black key counts for the white key under
         // the finger, so a slightly-off tap isn't a mistake.
-        if (blackKeys && o.y < blackH) {
+        // With black keys in play, their touch area is wider than they look (but never
+        // wider than the gap to the next black key), so a thin key is easy to hit.
+        if (blackKeys && o.y < blackH * 1.08f) {
             for (i in 0 until count) {
                 val b = blackRightOf(i) ?: continue
-                if (blackRect(i).contains(o)) return b
+                val c = (i + 1) * keyW
+                if (o.x > c - keyW * 0.42f && o.x < c + keyW * 0.42f) return b
             }
         }
         val i = (o.x / keyW).toInt()
@@ -81,6 +84,8 @@ fun Piano(
     enabled: Boolean = true,
     /** Tappable black keys. Off while every answer is a white key. */
     blackKeys: Boolean = false,
+    /** Names to write on black keys, such as "F♯", by MIDI number. */
+    blackNames: Map<Int, String> = emptyMap(),
     onKey: (Int) -> Unit = {},
 ) {
     val count = high.diatonic - low.diatonic + 1
@@ -104,11 +109,11 @@ fun Piano(
             },
     ) {
         val layout = KeyLayout(low, count, size.width / count, size.height)
-        drawKeys(layout, labels, marks, pressed, measurer)
+        drawKeys(layout, labels, marks, pressed, measurer, blackNames)
     }
 }
 
-private fun DrawScope.drawKeys(k: KeyLayout, labels: Boolean, marks: Map<Int, Color>, pressed: Int?, measurer: TextMeasurer) {
+private fun DrawScope.drawKeys(k: KeyLayout, labels: Boolean, marks: Map<Int, Color>, pressed: Int?, measurer: TextMeasurer, blackNames: Map<Int, String>) {
     val gap = maxOf(1.5f, k.keyW * 0.05f)
     val r = k.keyW * 0.16f
     val lip = minOf(k.height * 0.05f, 10.dp.toPx())
@@ -162,6 +167,10 @@ private fun DrawScope.drawKeys(k: KeyLayout, labels: Boolean, marks: Map<Int, Co
         val face = Path().apply { addRoundRect(RoundRect(faceRect, CornerRadius.Zero, CornerRadius.Zero, br, br)) }
         drawPath(face, if (mark != null) Brush.verticalGradient(listOf(mark, mark.darken())) else Brush.verticalGradient(listOf(Color(0xFF3A3450), Color(0xFF1C1828))))
         drawPath(face, Color.White.copy(alpha = 0.08f), style = Stroke(1f))
+        blackNames[midi]?.let { name ->
+            val layout = measurer.measure(name, TextStyle(color = Color.White, fontSize = (k.blackW * 0.5f / density).sp, fontWeight = FontWeight.Black))
+            drawText(layout, topLeft = Offset(rect.left + (rect.width - layout.size.width) / 2, faceRect.bottom - layout.size.height - k.blackW * 0.15f))
+        }
     }
 }
 
@@ -180,6 +189,7 @@ fun LessonKeyboard(
     marks: Map<Int, Color> = emptyMap(),
     enabled: Boolean = true,
     blackKeys: Boolean = false,
+    blackNames: Map<Int, String> = emptyMap(),
     onKey: (Int) -> Unit = {},
 ) {
     androidx.compose.foundation.layout.Column(modifier) {
@@ -197,7 +207,7 @@ fun LessonKeyboard(
         ) { (lo, hi) ->
             Piano(
                 Pitch(lo), Pitch(hi), Modifier.fillMaxWidth().fillMaxHeight(),
-                labels = labels, marks = marks, enabled = enabled, blackKeys = blackKeys, onKey = onKey,
+                labels = labels, marks = marks, enabled = enabled, blackKeys = blackKeys, blackNames = blackNames, onKey = onKey,
             )
         }
     }

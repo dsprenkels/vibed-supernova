@@ -53,18 +53,34 @@ fun fromLandmark(card: NoteCard): String {
 }
 
 /**
- * For a sharp or flat: first read the note as if the sign weren't there, then move one key.
- * Also names the other spelling of the same black key, a common confusion.
+ * For a sharp or flat: first read the note as if the sign weren't there, then move a half
+ * step. A flat also names the sharp you already know for the same black key.
  */
 fun accidentalHint(card: NoteCard): String {
     val nat = card.pitch.natural
     val sharp = card.pitch.accidental > 0
-    val other = Pitch.whiteKeyForMidi(card.pitch.midi + if (sharp) 1 else -1)?.let { Pitch(it.diatonic, if (sharp) -1 else 1) }
-    val letter = card.pitch.label.dropLast(1)
-    val move = if (sharp) "The sharp (♯) raises it to the very next key on the right" else "The flat (♭) lowers it to the very next key on the left"
-    val same = other?.let { " $letter is also called ${it.label.dropLast(1)}." } ?: ""
-    return "Without the sign this is ${nat.label}, ${fromLandmark(NoteCard(card.clef, nat))}. $move: the black key ${card.pitch.label}.$same"
+    val move = if (sharp) "A sharp (♯) raises a note a half step, to the very next key on the right"
+        else "A flat (♭) lowers a note a half step, to the very next key on the left"
+    val same = if (sharp) "" else Pitch.whiteKeyForMidi(card.pitch.midi - 1)
+        ?.let { " ${card.pitch.letterLabel} is the same black key as ${Pitch(it.diatonic, 1).letterLabel}, which you already know." } ?: ""
+    return "Read it without the sign: ${nat.label}, ${fromLandmark(NoteCard(card.clef, nat))}. $move: ${card.pitch.label}.$same"
 }
+
+/**
+ * The hint after a wrong answer. Playing the plain note instead of the sharp or flat is the
+ * most common slip, so that one gets its own first sentence.
+ */
+fun mistakeHint(card: NoteCard, givenMidi: Int): String {
+    val p = card.pitch
+    if (p.accidental != 0 && givenMidi == p.natural.midi) {
+        val dir = if (p.accidental > 0) "♯ means one key to the right" else "♭ means one key to the left"
+        return "You played ${p.natural.letterLabel}, the note without its ${if (p.accidental > 0) "sharp" else "flat"}. The $dir: ${p.letterLabel}."
+    }
+    return landmarkHint(card)
+}
+
+/** How to say a note: "F-sharp", "B-flat", "G". */
+fun spoken(p: Pitch): String = p.letter.name + when (p.accidental) { 1 -> "-sharp"; -1 -> "-flat"; else -> "" }
 
 enum class StageKind { NOTES, COMING_SOON }
 
@@ -95,10 +111,12 @@ object Curriculum {
         Stage("above", "Above the treble", "Ledger lines up high", t("G5", "A5", "B5", "D6", "E6", "F6")),
         Stage("below", "Below the bass", "Ledger lines down low", b("F2", "E2", "D2", "B1", "A1", "G1")),
         Stage("between", "Between the staves", "Three ledger lines in", t("G3", "F3", "E3") + b("F4", "G4", "A4")),
-        Stage("finale", "Supernova", "Every note, full speed", emptyList()),
-        // Black keys. The most common ones first, as in beginner method books: F♯ and B♭.
-        Stage("sharps", "Sharps", "One key up, to the right", t("F#4", "C#5") + b("F#3") + t("G#4") + b("C#3") + t("D#5") + b("G#2") + t("A#4")),
-        Stage("flats", "Flats", "One key down, to the left", t("Bb4") + b("Bb2") + t("Eb5", "Ab4") + b("Eb3") + t("Db5") + b("Ab2") + t("Gb4")),
+        Stage("finale", "All naturals", "Every white-key note, full speed", emptyList()),
+        // Black keys, in the order sharps and flats appear in key signatures (F C G D A, B E A D G),
+        // so the key-signature stages build on them.
+        Stage("sharps", "Sharps", "A half step up", t("F#4", "C#5") + b("F#3") + t("G#4") + b("C#3") + t("D#5") + b("G#2") + t("A#4")),
+        Stage("flats", "Flats", "A half step down", t("Bb4") + b("Bb2") + t("Eb5", "Ab4") + b("Eb3") + t("Db5") + b("Ab2") + t("Gb4")),
+        Stage(BLACK_MIX, "Black keys mix", "Sharps, flats and their plain notes", emptyList()),
         Stage("keys", "Key signatures", "Coming next: G, F, D, B♭ major", emptyList(), StageKind.COMING_SOON),
         Stage("chords", "Main chords", "Coming next: I, IV, V7 and inversions", emptyList(), StageKind.COMING_SOON),
         Stage("minor", "Minor keys", "Coming later", emptyList(), StageKind.COMING_SOON),
@@ -114,4 +132,16 @@ object Curriculum {
         stages.take(indexOf(stageId) + 1).flatMap { it.newNotes }
 
     val allNotes: List<NoteCard> get() = stages.flatMap { it.newNotes }
+
+    const val BLACK_MIX = "blackmix"
+
+    /**
+     * What a mix stage (no new notes) asks. Usually everything so far; the black-keys mix
+     * asks the sharps and flats next to their plain notes, so the sign is what matters.
+     */
+    fun mixPool(stage: Stage): List<NoteCard> {
+        if (stage.id != BLACK_MIX) return notesUpTo(stage.id)
+        val black = stage("sharps").newNotes + stage("flats").newNotes
+        return black + black.map { NoteCard(it.clef, it.pitch.natural) }.distinct()
+    }
 }

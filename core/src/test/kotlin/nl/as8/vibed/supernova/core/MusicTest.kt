@@ -75,10 +75,13 @@ class MusicTest {
             assertTrue(c.pitch.letter !in if (c.pitch.accidental > 0) listOf(Letter.E, Letter.B) else listOf(Letter.C, Letter.F))
         }
         assertEquals(
-            "Without the sign this is F4, one step down from Treble G (G4). The sharp (♯) raises it to the very next key on the right: the black key F♯4. F♯ is also called G♭.",
+            "Read it without the sign: F4, one step down from Treble G (G4). A sharp (♯) raises a note a half step, to the very next key on the right: F♯4.",
             landmarkHint(NoteCard.treble("F#4")),
         )
-        assertTrue(landmarkHint(NoteCard.treble("Bb4")).contains("B♭ is also called A♯."))
+        assertTrue(landmarkHint(NoteCard.treble("Bb4")).endsWith("B♭ is the same black key as A♯, which you already know."))
+        assertEquals("You played F, the note without its sharp. The ♯ means one key to the right: F♯.", mistakeHint(NoteCard.treble("F#4"), 65))
+        assertEquals(landmarkHint(NoteCard.treble("F#4")), mistakeHint(NoteCard.treble("F#4"), 67))
+        assertEquals("B-flat", spoken(Pitch.parse("Bb2")))
         // A test-out to the sharps stage covers every natural note, nothing more.
         assertTrue(Planner.testOutNotes(Curriculum.stage("sharps")).all { it.pitch.accidental == 0 })
     }

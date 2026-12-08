@@ -167,7 +167,7 @@ object Progress {
     /** 0 to 3 stars: 1 = all notes learned, 2 = well learned, 3 = mastered. Mix stages also need two lessons. */
     fun stars(s: GameState, stage: Stage): Int {
         if (stage.kind != StageKind.NOTES) return 0
-        val notes = stage.newNotes.ifEmpty { Curriculum.notesUpTo(stage.id) }
+        val notes = stage.newNotes.ifEmpty { Curriculum.mixPool(stage) }
         if (notes.isEmpty()) return 0
         if (stage.newNotes.isEmpty() && (s.stageLessons[stage.id] ?: 0) < 2) return 0
         val minBox = notes.minOf { s.mem(it).box }
@@ -181,7 +181,7 @@ object Progress {
 
     /** 0.0 to 1.0, towards the first star. */
     fun fraction(s: GameState, stage: Stage): Double {
-        val notes = stage.newNotes.ifEmpty { Curriculum.notesUpTo(stage.id) }
+        val notes = stage.newNotes.ifEmpty { Curriculum.mixPool(stage) }
         if (notes.isEmpty()) return 0.0
         val noteFrac = notes.sumOf { minOf(s.mem(it).box, NoteMemory.LEARNED_BOX) }.toDouble() /
             (notes.size * NoteMemory.LEARNED_BOX)

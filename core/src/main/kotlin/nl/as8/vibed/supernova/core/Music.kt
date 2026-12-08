@@ -23,6 +23,9 @@ data class Pitch(val diatonic: Int, val accidental: Int = 0) : Comparable<Pitch>
     /** The name to show people, with real sharp and flat signs: "F♯4". */
     val label: String get() = letter.name + when (accidental) { 1 -> "♯"; -1 -> "♭"; else -> "" } + octave
 
+    /** The name without octave: "F♯". */
+    val letterLabel: String get() = label.dropLast(octave.toString().length)
+
     /** The same letter and octave without sharp or flat: the white key it is read from. */
     val natural: Pitch get() = Pitch(diatonic)
 

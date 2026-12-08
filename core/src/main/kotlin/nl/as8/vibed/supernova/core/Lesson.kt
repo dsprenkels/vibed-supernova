@@ -102,7 +102,8 @@ object Planner {
         val before = Curriculum.stages.take(Curriculum.indexOf(stage.id)).flatMap { it.newNotes }.filter { s.introduced(it) }
         if (stage.newNotes.isEmpty()) {
             // A mix stage: everything so far, interleaved, weakest most often.
-            val pool = Curriculum.notesUpTo(stage.id).filter { s.introduced(it) }.ifEmpty { Curriculum.notesUpTo(stage.id) }
+            val all = Curriculum.mixPool(stage)
+            val pool = all.filter { s.introduced(it) }.ifEmpty { all }
             return LessonPlan(LessonKind.LESSON, stage.id, emptyList(), arrange(weighted(s, pool, LESSON_SIZE, now, rnd), emptyList(), rnd))
         }
         val active = stage.newNotes.filter { s.introduced(it) }
@@ -111,11 +112,14 @@ object Planner {
         val focus = active + fresh
         val repeatSlots = fresh.size * NEW_NOTE_REPEATS
         val rest = LESSON_SIZE - repeatSlots
-        // Interleave earlier notes: due ones first, about a third of the lesson.
+        // Interleave earlier notes: due ones first, about a third of the lesson. A sharp or
+        // flat brings its plain note along (F with F♯), so you must look at the sign.
         val review = if (before.isEmpty()) emptyList() else {
-            val due = before.filter { s.mem(it).dueAt <= now }.shuffled(rnd)
             val n = rest / 3
-            (due + weighted(s, before, n, now, rnd)).take(n)
+            val partners = focus.filter { it.pitch.accidental != 0 }.map { NoteCard(it.clef, it.pitch.natural) }
+                .distinct().filter { it in before }.shuffled(rnd).take(n)
+            val due = before.filter { s.mem(it).dueAt <= now && it !in partners }.shuffled(rnd)
+            (partners + (due + weighted(s, before, n, now, rnd)).take(n - partners.size))
         }
         val fill = if (active.isEmpty()) {
             // Very first lesson of a stage: only the new notes, plus a light review.

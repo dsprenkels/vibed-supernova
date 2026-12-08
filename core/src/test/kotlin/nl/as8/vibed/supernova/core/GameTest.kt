@@ -178,4 +178,14 @@ class GameTest {
         val s = GameState(hearts = 0, heartsAt = now)
         assertEquals(0, s.heartsNow(now - HOUR))
     }
+
+    @Test fun newSharpComesWithItsPlainNote() {
+        // Everything up to the sharps stage learned; the sharps lesson must ask F4 next to F♯4.
+        val mem = Curriculum.notesUpTo("blackmix").filter { it.pitch.accidental == 0 }.associate { it.id to NoteMemory(box = 3) }
+        val s = GameState(memory = mem, unlockedUpTo = Curriculum.indexOf("sharps"))
+        val plan = Planner.plan(s, LessonKind.LESSON, Curriculum.stage("sharps"), 0L, kotlin.random.Random(3))
+        for (c in plan.intro) assertTrue("${c.id} without its plain note", NoteCard(c.clef, c.pitch.natural) in plan.questions)
+        val mix = Curriculum.mixPool(Curriculum.stage(Curriculum.BLACK_MIX))
+        assertTrue(mix.any { it.pitch.accidental != 0 } && mix.any { it == NoteCard.treble("F4") })
+    }
 }

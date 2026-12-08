@@ -76,6 +76,7 @@ class ScreenshotTest {
                 kind = kind, progress = 0.35f, hearts = 4, combo = 4, score = 17, secondsLeft = 38,
                 card = card, answer = answer, praise = "Stellar!", scaffold = scaffold, labels = scaffold,
                 range = range, marks = marks, onKey = {}, onContinue = {}, onClose = {}, blackKeys = blackKeys,
+                blackNames = if (answer != null && !answer.correct) nl.as8.vibed.supernova.ui.blackName(card) else emptyMap(),
             )
         }
     }
@@ -195,6 +196,8 @@ class ScreenshotTest {
     @Test fun flatQuestion() = lesson("29-lesson-flat", NoteCard.bass("Bb2"), null, blackKeys = true)
 
     @Test fun sharpWrong() = lesson("30-lesson-sharp-wrong", NoteCard.treble("C#5"), Answer(NoteCard.treble("C#5"), 72, 2600, true), blackKeys = true)
+
+    @Test fun flatWrongOther() = lesson("33-lesson-flat-wrong", NoteCard.treble("Eb5"), Answer(NoteCard.treble("Eb5"), 76, 2600, true), blackKeys = true)
 
     @Test fun homeSharps() = shoot("31-home-sharps") {
         val naturals = Curriculum.notesUpTo("finale").associate { it.id to nl.as8.vibed.supernova.core.NoteMemory(box = 3) }

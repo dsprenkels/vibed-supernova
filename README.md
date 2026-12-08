@@ -22,6 +22,7 @@ The method uses well-established learning principles. Here is where each one sho
 | **Landmark reading** | Stage 1 teaches the clef notes (treble G, bass F, middle C), then the Cs. Every other note is introduced, and explained after a mistake, as "one step up from Treble G" or "a skip down from Bass F". You learn to read by distance from a landmark, not by counting lines. |
 | **Retrieval practice** | Every question makes you recall the key yourself. Intro cards are the only place a note is shown with its answer. |
 | **Spacing** | Each note has a spaced-repetition box (Leitner). A box moves up at most once per lesson, and higher boxes come back after 1, 3, 7, 16 and 35 days. Due notes are mixed into lessons and Practice. |
+| **Sharps and flats** | Introduced in key-signature order (F♯ C♯ G♯ D♯ A♯, then B♭ E♭ A♭ D♭ G♭), common spellings only. A new sharp or flat always comes with its plain note in the same lesson (F next to F♯), so you have to look at the sign. The hint says: read it without the sign, then move a half step. Pressing the plain note gets its own hint. Other names (B♭ = A♯) come in the Flats stage, linked to the sharp you already know. The natural sign and "a sign lasts for the bar" come with key signatures, since single notes have no bars. |
 | **Interleaving** | The first lesson starts with three notes, and from stage 2 on about a third of each lesson is earlier notes. The order is random (with few notes, the same one can come twice in a row), so you can't answer by pattern. Mix stages ("Grand staff mix", "Supernova") mix both clefs. |
 | **Immediate, informative feedback** | A wrong answer shows the right key in green, your key in red, a faint red note where your key would be on the staff, the note's name, and the landmark hint. The note then comes back 3 and 9 questions later. |
 | **Mastery-based progression** | A note counts as learned when you get it right on the first try, and quickly, in two separate lessons. A stage is done (1 star) when all its notes are learned. Stars 2 and 3 need boxes 4 and 5. The next stage unlocks after 1 star. |
@@ -37,14 +38,14 @@ The research behind this is thin for note reading specifically: there is no agre
 - **Daily goal**: 10, 30 or 50 XP.
 - **Streak**: days in a row with at least one finished lesson.
 - **Hearts**: 5. A mistake in a lesson costs one, at 0 the lesson ends. One heart comes back every 30 minutes, or finish a Practice round.
-- **Level map**: 11 stages, with Sharps and flats, Key signatures, Chords and Chords in a key shown as coming later. A stage stays open once unlocked, even if you later get an earlier note wrong.
+- **Level map**: 14 stages: 11 for the white-key notes, then Sharps, Flats and a Black keys mix. Key signatures, Main chords and Minor keys are shown as coming next. A stage stays open once unlocked, even if you later get an earlier note wrong.
 - **Skip ahead**: tap a locked stage for a test of up to 16 notes from every stage before it. About one mistake in eight is allowed (2 of 16). Pass it and everything before counts as learned; notes you missed come back soon.
 - **Out of hearts**: the rest of the lesson is saved. Practice earns a heart back (or wait), then *Continue lesson* picks up where you stopped.
 - **Practice focus**: Practice and Speed use the notes you choose under "Practise › Choose": any single notes, or a preset (all, treble, bass, landmarks, ledger lines). Chosen notes you haven't met yet join once a lesson introduces them; if none are met yet, practice uses all notes.
 - **Speed round**: 60 seconds, with a personal record. It counts for the streak from 10 right answers.
 - **Daily reminder**: only on days you haven't practised. After 3 reminders in a row that you didn't react to (by opening the app), it stops, and the next time you open the app it asks whether to turn reminders back on. If Android's notification permission is refused, the reminder switches itself off.
 
-The piano never scrolls: each clef gets one fixed window of 11–15 keys for the whole lesson (two fixed windows if its notes span more), and it only slides when the clef changes. A thin strip above it shows where that window sits on the full keyboard. Black keys aren't answers yet, so a tap on one counts for the white key underneath. The app is portrait-only.
+The piano never scrolls: each clef gets one fixed window of 11–15 keys for the whole lesson (two fixed windows if its notes span more), and it only slides when the clef changes. A thin strip above it shows where that window sits on the full keyboard. Until you meet your first sharp or flat, a tap on a black key counts for the white key underneath. After that black keys always count, with a touch area wider than they look. The app is portrait-only.
 
 ## Where to change things
 
@@ -64,7 +65,7 @@ The piano never scrolls: each clef gets one fixed window of 11–15 keys for the
 
 `core` is plain Kotlin with no Android code, so its tests run anywhere: `gradle :core:test`. The `app` module is only included when an Android SDK is present (Android Studio or GitHub).
 
-Ready for later: `Pitch` already has sharps and flats, and MIDI numbers, so a USB MIDI keyboard can be added as another way to answer.
+Ready for later: `Pitch` has MIDI numbers, so a USB MIDI keyboard can be added as another way to answer.
 
 ## Building
 

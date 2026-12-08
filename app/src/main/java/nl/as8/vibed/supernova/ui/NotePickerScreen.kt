@@ -61,7 +61,7 @@ fun NotePickerScreen(s: GameState, onBack: () -> Unit, onChange: (Set<String>?) 
                 Column {
                     Text("Practice notes", color = Nova.text, fontWeight = FontWeight.Black, fontSize = 24.sp)
                     Text(
-                        if (usable == 0) "None of these are met yet, so practice uses all $met notes"
+                        if (usable == 0) "You haven't met these notes yet. Until then, practice uses all $met notes you've met." 
                         else "Practising $usable of the $met notes you've met",
                         color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                     )
@@ -71,7 +71,11 @@ fun NotePickerScreen(s: GameState, onBack: () -> Unit, onChange: (Set<String>?) 
                 val presets = PracticeNotes.Preset.entries
                 for (row in presets.chunked(3)) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (p in row) PresetChip(p.label, p == preset, Modifier.weight(1f)) { onChange(PracticeNotes.of(p)) }
+                        for (p in row) {
+                            // A preset with no notes you've met yet looks faded: it would change nothing today.
+                            val ready = PracticeNotes.of(p)?.let { ids -> s.introducedCards.any { it.id in ids } } ?: true
+                            PresetChip(p.label, p == preset, Modifier.weight(1f).alpha(if (ready) 1f else 0.45f)) { onChange(PracticeNotes.of(p)) }
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
