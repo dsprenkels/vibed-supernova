@@ -1,5 +1,17 @@
 package nl.as8.vibed.supernova.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import nl.as8.vibed.supernova.core.Stat
+import nl.as8.vibed.supernova.core.StatHelp
+import nl.as8.vibed.supernova.core.StatHelps
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +77,8 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onTestOut: (Stage) -> Unit = {},
     onPracticeNotes: () -> Unit = {},
+    /** A top-bar explanation open from the start (for screenshots). */
+    showStat: Stat? = null,
 ) {
     // The stage in the panel: may be a locked one you tapped to skip ahead to.
     val current = Progress.selected(s)
@@ -72,7 +86,7 @@ fun HomeScreen(
     val hearts = s.heartsNow(now)
     SpaceBackground {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            TopStats(s, now, today, onSettings)
+            TopStats(s, now, today, onSettings, showStat)
             val list = rememberLazyListState()
             LaunchedEffect(Unit) {
                 list.scrollToItem(maxOf(0, Curriculum.indexOf(current.id) - 1))
@@ -99,13 +113,20 @@ fun HomeScreen(
 }
 
 @Composable
-private fun TopStats(s: GameState, now: Long, today: Long, onSettings: () -> Unit) {
+private fun TopStats(s: GameState, now: Long, today: Long, onSettings: () -> Unit, showStat: Stat?) {
     val streak = s.streakOn(today)
     val level = s.level
     val into = s.xp - Levels.threshold(level)
     val span = Levels.threshold(level + 1) - Levels.threshold(level)
+    // Tap a counter to see what it means; tap again or anywhere else to close.
+    var open by remember { mutableStateOf(showStat) }
+    fun tap(stat: Stat) { open = if (open == stat) null else stat }
+    fun Modifier.statButton(stat: Stat) = clip(RoundedCornerShape(14.dp))
+        .background(if (open == stat) Nova.panelHi else Color.Transparent)
+        .clickable { tap(stat) }
     Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.statButton(Stat.LEVEL).padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Nova.violet, Nova.pink))),
                 contentAlignment = Alignment.Center,
@@ -117,13 +138,19 @@ private fun TopStats(s: GameState, now: Long, today: Long, onSettings: () -> Uni
                 GameProgress(into.toFloat() / span, Modifier.fillMaxWidth(), height = 8.dp,
                     brush = Brush.horizontalGradient(listOf(Nova.violet, Nova.pink)))
             }
+            }
             Grow()
-            StatPill(Icon.FLAME, "$streak", Nova.orange, dim = !s.practisedOn(today))
-            StatPill(Icon.BOLT, "${s.xp}", Nova.gold)
-            StatPill(Icon.HEART, "${s.heartsNow(now)}", Nova.red)
+            StatPill(Icon.FLAME, "$streak", Nova.orange, Modifier.statButton(Stat.STREAK).padding(vertical = 8.dp), dim = !s.practisedOn(today))
+            StatPill(Icon.BOLT, "${s.xp}", Nova.gold, Modifier.statButton(Stat.XP).padding(vertical = 8.dp))
+            StatPill(Icon.HEART, "${s.heartsNow(now)}", Nova.red, Modifier.statButton(Stat.HEARTS).padding(vertical = 8.dp))
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
                 GameIcon(Icon.GEAR, size = 24.dp)
             }
+        }
+        open?.let { stat ->
+            StatPopup(StatHelps.of(stat, s, now, today), when (stat) {
+                Stat.LEVEL -> Icon.STAR; Stat.STREAK -> Icon.FLAME; Stat.XP -> Icon.BOLT; Stat.HEARTS -> Icon.HEART
+            }, onClose = { open = null })
         }
         Spacer(Modifier.height(12.dp))
         // Daily goal
@@ -341,6 +368,33 @@ private fun NotesButton(summary: String, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text(summary, color = Nova.text, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Text("Choose ›", color = Nova.violet, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+        }
+    }
+}
+
+/** A card just below the top bar that explains one counter. */
+@Composable
+private fun StatPopup(help: StatHelp, icon: Icon, onClose: () -> Unit) {
+    val y = with(LocalDensity.current) { 52.dp.roundToPx() }
+    Popup(
+        alignment = Alignment.TopCenter, offset = IntOffset(0, y),
+        onDismissRequest = onClose, properties = PopupProperties(focusable = true),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp).fillMaxWidth()
+                .shadow(16.dp, RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(20.dp)).background(Nova.panelHi)
+                .border(2.dp, Nova.violet, RoundedCornerShape(20.dp))
+                .clickable(onClick = onClose)
+                .padding(16.dp),
+        ) {
+            GameIcon(icon, size = 34.dp)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(help.title, color = Nova.text, fontWeight = FontWeight.Black, fontSize = 19.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(help.body, color = Nova.text.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp)
+            }
         }
     }
 }

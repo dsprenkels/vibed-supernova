@@ -145,6 +145,26 @@ class ScreenshotTest {
         captureScreenRoboImage("build/outputs/roborazzi/16-reminder-dialog.png")
     }
 
+    @Test fun explainHearts() {
+        compose.setContent {
+            SupernovaTheme {
+                HomeScreen(progressed, now, today, {}, {}, {}, {}, {}, showStat = nl.as8.vibed.supernova.core.Stat.HEARTS)
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/26-home-explain-hearts.png")
+    }
+
+    @Test fun explainStreak() {
+        compose.setContent {
+            SupernovaTheme {
+                HomeScreen(progressed, now, today, {}, {}, {}, {}, {}, showStat = nl.as8.vibed.supernova.core.Stat.STREAK)
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/27-home-explain-streak.png")
+    }
+
     @Test fun skipAhead() = shoot("17-home-skip-ahead") {
         HomeScreen(progressed.copy(selectedStage = "middle"), now, today, {}, {}, {}, {}, {})
     }
