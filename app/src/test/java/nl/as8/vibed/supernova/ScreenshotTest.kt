@@ -145,6 +145,7 @@ class ScreenshotTest {
         captureScreenRoboImage("build/outputs/roborazzi/16-reminder-dialog.png")
     }
 
+    @OptIn(ExperimentalRoborazziApi::class)
     @Test fun explainHearts() {
         compose.setContent {
             SupernovaTheme {
@@ -155,6 +156,7 @@ class ScreenshotTest {
         captureScreenRoboImage("build/outputs/roborazzi/26-home-explain-hearts.png")
     }
 
+    @OptIn(ExperimentalRoborazziApi::class)
     @Test fun explainStreak() {
         compose.setContent {
             SupernovaTheme {
