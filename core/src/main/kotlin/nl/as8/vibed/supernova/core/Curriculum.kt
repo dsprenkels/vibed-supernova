@@ -31,7 +31,14 @@ object Landmarks {
  * landmark instead of counting lines from the bottom.
  */
 fun landmarkHint(card: NoteCard): String {
-    Landmarks.of(card)?.let { return "${card.pitch.name} is a landmark: ${it.title}. ${it.why}" }
+    if (card.pitch.accidental != 0) return accidentalHint(card)
+    Landmarks.of(card)?.let { return "${card.pitch.label} is a landmark: ${it.title}. ${it.why}" }
+    return "${card.pitch.label}: ${fromLandmark(card)}."
+}
+
+/** Where a natural note is, seen from the nearest landmark: "one step up from Treble G (G4)". */
+fun fromLandmark(card: NoteCard): String {
+    Landmarks.of(card)?.let { return it.title }
     val lm = Landmarks.nearest(card)
     val d = card.pitch.diatonic - lm.card.pitch.diatonic
     val dir = if (d > 0) "up" else "down"
@@ -42,7 +49,21 @@ fun landmarkHint(card: NoteCard): String {
         4 -> "a fifth $dir (a skip of two: line, line, line, or space, space, space)"
         else -> "${abs(d)} steps $dir"
     }
-    return "${card.pitch.name}: $dist from ${lm.title} (${lm.card.pitch.name})."
+    return "$dist from ${lm.title} (${lm.card.pitch.label})"
+}
+
+/**
+ * For a sharp or flat: first read the note as if the sign weren't there, then move one key.
+ * Also names the other spelling of the same black key, a common confusion.
+ */
+fun accidentalHint(card: NoteCard): String {
+    val nat = card.pitch.natural
+    val sharp = card.pitch.accidental > 0
+    val other = Pitch.whiteKeyForMidi(card.pitch.midi + if (sharp) 1 else -1)?.let { Pitch(it.diatonic, if (sharp) -1 else 1) }
+    val letter = card.pitch.label.dropLast(1)
+    val move = if (sharp) "The sharp (♯) raises it to the very next key on the right" else "The flat (♭) lowers it to the very next key on the left"
+    val same = other?.let { " $letter is also called ${it.label.dropLast(1)}." } ?: ""
+    return "Without the sign this is ${nat.label}, ${fromLandmark(NoteCard(card.clef, nat))}. $move: the black key ${card.pitch.label}.$same"
 }
 
 enum class StageKind { NOTES, COMING_SOON }
@@ -75,10 +96,12 @@ object Curriculum {
         Stage("below", "Below the bass", "Ledger lines down low", b("F2", "E2", "D2", "B1", "A1", "G1")),
         Stage("between", "Between the staves", "Three ledger lines in", t("G3", "F3", "E3") + b("F4", "G4", "A4")),
         Stage("finale", "Supernova", "Every note, full speed", emptyList()),
-        Stage("sharps", "Sharps and flats", "Coming later", emptyList(), StageKind.COMING_SOON),
-        Stage("keys", "Key signatures", "Coming later", emptyList(), StageKind.COMING_SOON),
-        Stage("chords", "Chords", "Coming later: C, Gm, …", emptyList(), StageKind.COMING_SOON),
-        Stage("degrees", "Chords in a key", "Coming later: I, IV, V, …", emptyList(), StageKind.COMING_SOON),
+        // Black keys. The most common ones first, as in beginner method books: F♯ and B♭.
+        Stage("sharps", "Sharps", "One key up, to the right", t("F#4", "C#5") + b("F#3") + t("G#4") + b("C#3") + t("D#5") + b("G#2") + t("A#4")),
+        Stage("flats", "Flats", "One key down, to the left", t("Bb4") + b("Bb2") + t("Eb5", "Ab4") + b("Eb3") + t("Db5") + b("Ab2") + t("Gb4")),
+        Stage("keys", "Key signatures", "Coming next: G, F, D, B♭ major", emptyList(), StageKind.COMING_SOON),
+        Stage("chords", "Main chords", "Coming next: I, IV, V7 and inversions", emptyList(), StageKind.COMING_SOON),
+        Stage("minor", "Minor keys", "Coming later", emptyList(), StageKind.COMING_SOON),
     )
 
     val playable: List<Stage> get() = stages.filter { it.kind == StageKind.NOTES }

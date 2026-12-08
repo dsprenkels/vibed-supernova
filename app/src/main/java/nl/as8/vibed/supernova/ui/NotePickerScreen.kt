@@ -28,11 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,7 +69,7 @@ fun NotePickerScreen(s: GameState, onBack: () -> Unit, onChange: (Set<String>?) 
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
                 val presets = PracticeNotes.Preset.entries
-                for (row in listOf(presets.take(3), presets.drop(3))) {
+                for (row in presets.chunked(3)) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (p in row) PresetChip(p.label, p == preset, Modifier.weight(1f)) { onChange(PracticeNotes.of(p)) }
                     }
@@ -132,7 +130,7 @@ private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifi
                 Spacer(Modifier.width(3.dp))
             }
             val star = if (Landmarks.of(card) != null) "★" else ""
-            Text(card.pitch.name + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black, fontSize = 15.sp)
+            Text(card.pitch.label + star, color = if (on) Nova.violetDark else Nova.textDim, fontWeight = FontWeight.Black, fontSize = 15.sp)
         }
     }
 }
@@ -150,12 +148,5 @@ private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) 
     val clef = if (card.clef == Clef.TREBLE) Glyphs.treble else Glyphs.bass
     withTransform({ translate(left + sp * 0.2f, y(0)); scale(s, s, pivot = Offset.Zero) }) { drawPath(clef, color) }
     val x = left + (right - left) * 0.68f
-    val ny = y(card.position)
-    for (lp in card.ledgerLines) drawLine(color, Offset(x - sp * 1.3f, y(lp)), Offset(x + sp * 1.3f, y(lp)), line * 1.3f)
-    val w = sp * 1.75f
-    val h = sp * 1.08f
-    drawOval(color, Offset(x - w / 2, ny - h / 2), Size(w, h))
-    rotate(-35f, pivot = Offset(x, ny)) {
-        drawOval(paper, Offset(x - sp * 0.42f, ny - sp * 0.27f), Size(sp * 0.84f, sp * 0.54f))
-    }
+    drawWholeNote(card, x, y(card.position), sp, color, paper, y)
 }

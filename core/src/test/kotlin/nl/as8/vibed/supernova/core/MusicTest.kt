@@ -2,6 +2,7 @@ package nl.as8.vibed.supernova.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MusicTest {
@@ -60,5 +61,25 @@ class MusicTest {
         assertEquals("D5: one step up from Treble C (C5).", landmarkHint(NoteCard.treble("D5")))
         assertEquals("D4: one step up from Middle C (C4).", landmarkHint(NoteCard.treble("D4")))
         assertEquals("B1: one step down from Low C (C2).", landmarkHint(NoteCard.bass("B1")))
+    }
+
+    @Test fun sharpsAndFlats() {
+        assertEquals(66, NoteCard.treble("F#4").pitch.midi)
+        assertEquals(46, NoteCard.bass("Bb2").pitch.midi)
+        assertEquals("F♯4", Pitch.parse("F#4").label)
+        assertEquals(NoteCard.treble("F4").position, NoteCard.treble("F#4").position)
+        assertEquals(NoteCard.treble("F#4"), NoteCard.parse(NoteCard.treble("F#4").id))
+        // Only the common spellings: no E♯, B♯, C♭ or F♭.
+        for (st in listOf("sharps", "flats")) for (c in Curriculum.stage(st).newNotes) {
+            assertTrue(c.pitch.accidental != 0)
+            assertTrue(c.pitch.letter !in if (c.pitch.accidental > 0) listOf(Letter.E, Letter.B) else listOf(Letter.C, Letter.F))
+        }
+        assertEquals(
+            "Without the sign this is F4, one step down from Treble G (G4). The sharp (♯) raises it to the very next key on the right: the black key F♯4. F♯ is also called G♭.",
+            landmarkHint(NoteCard.treble("F#4")),
+        )
+        assertTrue(landmarkHint(NoteCard.treble("Bb4")).contains("B♭ is also called A♯."))
+        // A test-out to the sharps stage covers every natural note, nothing more.
+        assertTrue(Planner.testOutNotes(Curriculum.stage("sharps")).all { it.pitch.accidental == 0 })
     }
 }

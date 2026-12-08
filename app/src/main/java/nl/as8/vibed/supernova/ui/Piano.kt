@@ -179,6 +179,7 @@ fun LessonKeyboard(
     labels: Boolean = false,
     marks: Map<Int, Color> = emptyMap(),
     enabled: Boolean = true,
+    blackKeys: Boolean = false,
     onKey: (Int) -> Unit = {},
 ) {
     androidx.compose.foundation.layout.Column(modifier) {
@@ -196,7 +197,7 @@ fun LessonKeyboard(
         ) { (lo, hi) ->
             Piano(
                 Pitch(lo), Pitch(hi), Modifier.fillMaxWidth().fillMaxHeight(),
-                labels = labels, marks = marks, enabled = enabled, onKey = onKey,
+                labels = labels, marks = marks, enabled = enabled, blackKeys = blackKeys, onKey = onKey,
             )
         }
     }

@@ -63,7 +63,7 @@ class ScreenshotTest {
         )
     }
 
-    private fun lesson(name: String, card: NoteCard, answer: Answer?, kind: LessonKind = LessonKind.LESSON, scaffold: Boolean = true) {
+    private fun lesson(name: String, card: NoteCard, answer: Answer?, kind: LessonKind = LessonKind.LESSON, scaffold: Boolean = true, blackKeys: Boolean = false) {
         val range = nl.as8.vibed.supernova.core.KeyboardWindows(Curriculum.notesUpTo("bass") + card).forCard(card)
             .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }
         val marks = when {
@@ -75,7 +75,7 @@ class ScreenshotTest {
             LessonView(
                 kind = kind, progress = 0.35f, hearts = 4, combo = 4, score = 17, secondsLeft = 38,
                 card = card, answer = answer, praise = "Stellar!", scaffold = scaffold, labels = scaffold,
-                range = range, marks = marks, onKey = {}, onContinue = {}, onClose = {},
+                range = range, marks = marks, onKey = {}, onContinue = {}, onClose = {}, blackKeys = blackKeys,
             )
         }
     }
@@ -184,6 +184,28 @@ class ScreenshotTest {
     @Test fun notePickerPreset() = shoot("25-practice-notes-ledger") {
         nl.as8.vibed.supernova.ui.NotePickerScreen(progressed.copy(practiceNotes = nl.as8.vibed.supernova.core.PracticeNotes.of(
             nl.as8.vibed.supernova.core.PracticeNotes.Preset.LEDGER)), {}, {})
+    }
+
+    @Test fun introSharp() = shoot("28-intro-sharp") {
+        val card = NoteCard.treble("F#4")
+        IntroView(card, 0, 2, nl.as8.vibed.supernova.core.KeyboardWindows(Curriculum.stage("sharps").newNotes).forCard(card)
+            .let { nl.as8.vibed.supernova.core.Pitch(it.first) to nl.as8.vibed.supernova.core.Pitch(it.last) }, {}, blackKeys = true) {}
+    }
+
+    @Test fun flatQuestion() = lesson("29-lesson-flat", NoteCard.bass("Bb2"), null, blackKeys = true)
+
+    @Test fun sharpWrong() = lesson("30-lesson-sharp-wrong", NoteCard.treble("C#5"), Answer(NoteCard.treble("C#5"), 72, 2600, true), blackKeys = true)
+
+    @Test fun homeSharps() = shoot("31-home-sharps") {
+        val naturals = Curriculum.notesUpTo("finale").associate { it.id to nl.as8.vibed.supernova.core.NoteMemory(box = 3) }
+        val mixes = Curriculum.stages.filter { it.newNotes.isEmpty() }.associate { it.id to 2 }
+        HomeScreen(progressed.copy(memory = naturals, stageLessons = mixes, unlockedUpTo = Curriculum.indexOf("sharps"), selectedStage = "sharps"),
+            now, today, {}, {}, {}, {}, {})
+    }
+
+    @Test fun notePickerAccidentals() = shoot("32-practice-notes-sharps-flats") {
+        nl.as8.vibed.supernova.ui.NotePickerScreen(progressed.copy(practiceNotes = nl.as8.vibed.supernova.core.PracticeNotes.of(
+            nl.as8.vibed.supernova.core.PracticeNotes.Preset.ACCIDENTALS)), {}, {})
     }
 
     @Test fun skipAheadPassed() = shoot("19-result-skip-passed") {

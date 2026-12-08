@@ -78,7 +78,7 @@ fun GrandStaff(
                     val style = TextStyle(color = if (look == NoteLook.RIGHT) Nova.tealDark else Nova.pinkDark, fontSize = (g.sp * 0.95f / density).sp, fontWeight = FontWeight.Black)
                     val layout = measurer.measure(noteLabel, style)
                     val y = g.y(card.clef, card.position)
-                    drawText(layout, topLeft = Offset(g.noteX - g.sp * 1.6f - layout.size.width, y - layout.size.height / 2f))
+                    drawText(layout, topLeft = Offset(g.noteX - g.sp * (leftExtent(card) + 0.3f) - layout.size.width, y - layout.size.height / 2f))
                 }
             }
         }
@@ -133,18 +133,33 @@ private fun DrawScope.drawStaff(g: StaffGeometry) {
     withTransform({ translate(g.clefX, g.bassBottomY); scale(s, s, pivot = Offset.Zero) }) { drawPath(Glyphs.bass, Nova.ink) }
 }
 
-private fun DrawScope.drawNote(g: StaffGeometry, card: NoteCard, x: Float, color: Color) {
-    val y = g.y(card.clef, card.position)
-    val line = maxOf(1.2f, g.sp * 0.1f)
+private fun DrawScope.drawNote(g: StaffGeometry, card: NoteCard, x: Float, color: Color) =
+    drawWholeNote(card, x, g.y(card.clef, card.position), g.sp, color, Nova.paper) { pos -> g.y(card.clef, pos) }
+
+/** How far left of the note centre the written note (with its sharp or flat) reaches, in staff spaces. */
+fun leftExtent(card: NoteCard): Float = if (card.pitch.accidental != 0) 2.4f else 1.4f
+
+/**
+ * A whole note at ([x], [y]) with its ledger lines and, for a sharp or flat, the sign in
+ * front of it. [yOf] gives the height of a staff position; [paper] fills the hole.
+ */
+fun DrawScope.drawWholeNote(card: NoteCard, x: Float, y: Float, sp: Float, color: Color, paper: Color, yOf: (Int) -> Float) {
+    val line = maxOf(1.2f, sp * 0.1f)
     for (lp in card.ledgerLines) {
-        val ly = g.y(card.clef, lp)
-        drawLine(color, Offset(x - g.sp * 1.35f, ly), Offset(x + g.sp * 1.35f, ly), line * 1.3f)
+        val ly = yOf(lp)
+        drawLine(color, Offset(x - sp * 1.35f, ly), Offset(x + sp * 1.35f, ly), line * 1.3f)
+    }
+    if (card.pitch.accidental != 0) {
+        val (glyph, w) = if (card.pitch.accidental > 0) Glyphs.sharp to Glyphs.SHARP_W else Glyphs.flat to Glyphs.FLAT_W
+        val s = sp / Glyphs.STAFF_SPACE
+        // Just left of the note, clear of the ledger lines' ends.
+        withTransform({ translate(x - sp * 1.05f - w * s - sp * 0.25f, y); scale(s, s, pivot = Offset.Zero) }) { drawPath(glyph, color) }
     }
     // A whole note: a wide oval with a slanted hole.
-    val w = g.sp * 1.75f
-    val h = g.sp * 1.08f
+    val w = sp * 1.75f
+    val h = sp * 1.08f
     drawOval(color, Offset(x - w / 2, y - h / 2), Size(w, h))
     rotate(-35f, pivot = Offset(x, y)) {
-        drawOval(Nova.paper, Offset(x - g.sp * 0.42f, y - g.sp * 0.27f), Size(g.sp * 0.84f, g.sp * 0.54f))
+        drawOval(paper, Offset(x - sp * 0.42f, y - sp * 0.27f), Size(sp * 0.84f, sp * 0.54f))
     }
 }

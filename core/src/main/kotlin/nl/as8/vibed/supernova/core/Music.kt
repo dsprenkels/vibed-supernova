@@ -7,8 +7,7 @@ enum class Letter(val semitone: Int) {
 
 /**
  * A written note. [diatonic] counts staff steps: octave * 7 + letter, so C4 (middle C) is 28
- * and one step up on the staff is always +1. [accidental] is -1 (flat), 0 or +1 (sharp);
- * it is unused for now but keeps room for sharps and flats later.
+ * and one step up on the staff is always +1. [accidental] is -1 (flat), 0 or +1 (sharp).
  */
 data class Pitch(val diatonic: Int, val accidental: Int = 0) : Comparable<Pitch> {
     val letter: Letter get() = Letter.entries[Math.floorMod(diatonic, 7)]
@@ -20,6 +19,12 @@ data class Pitch(val diatonic: Int, val accidental: Int = 0) : Comparable<Pitch>
     /** Scientific pitch name, such as "C4" or "F#3". */
     val name: String get() = letter.name + accidentalSign + octave
     val accidentalSign: String get() = when (accidental) { 1 -> "#"; -1 -> "b"; else -> "" }
+
+    /** The name to show people, with real sharp and flat signs: "F♯4". */
+    val label: String get() = letter.name + when (accidental) { 1 -> "♯"; -1 -> "♭"; else -> "" } + octave
+
+    /** The same letter and octave without sharp or flat: the white key it is read from. */
+    val natural: Pitch get() = Pitch(diatonic)
 
     fun step(n: Int) = Pitch(diatonic + n, accidental)
 

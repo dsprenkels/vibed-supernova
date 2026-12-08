@@ -199,7 +199,7 @@ private fun NoteChips(cards: List<NoteCard>, color: Color) {
             ) {
                 GameIcon(Icon.NOTE, size = 16.dp, tint = color)
                 Spacer(Modifier.width(6.dp))
-                Text(c.pitch.name, color = color, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                Text(c.pitch.label, color = color, fontWeight = FontWeight.Black, fontSize = 15.sp)
                 Text(" ${c.clef.label}", color = Nova.textDim, fontSize = 12.sp)
             }
         }

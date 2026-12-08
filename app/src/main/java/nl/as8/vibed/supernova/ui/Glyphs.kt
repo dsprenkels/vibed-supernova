@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.PathParser
 
 /**
- * Outlines of the treble clef, bass clef and brace, taken from the Noto Music font
+ * Outlines of the treble clef, bass clef, brace, sharp, flat and natural, taken from the Noto Music font
  * (SIL Open Font License, see LICENSE-NotoMusic-OFL.txt). Units: 1000 per em, one staff
  * space = 250. y points down and 0 is the font baseline, which sits on the bottom staff line.
  */
@@ -15,7 +15,21 @@ object Glyphs {
     private const val BASS = "M50 -123Q216 -231 288 -301Q336 -348 373 -408.5Q410 -469 431.5 -536Q453 -603 453 -669Q453 -728 435 -773.5Q417 -819 383 -845Q349 -871 302 -871Q284 -871 264.5 -867Q245 -863 224 -855Q181 -839 158 -813.5Q135 -788 135 -765Q135 -756 143 -752Q151 -748 158 -748Q168 -748 183 -752Q190 -754 196.5 -755Q203 -756 210 -756Q248 -756 272 -733.5Q296 -711 296 -674Q296 -638 266 -612Q236 -586 195 -586Q146 -586 111 -617Q76 -648 76 -697Q76 -756 109 -802Q142 -848 198.5 -874Q255 -900 324 -900Q400 -900 460 -867Q520 -834 555.5 -776.5Q591 -719 591 -646Q591 -551 538 -464Q511 -419 476.5 -379Q442 -339 389 -297.5Q336 -256 256 -208Q176 -160 57 -101ZM687 -809Q710 -809 726 -793Q742 -777 742 -754Q742 -731 726 -715.5Q710 -700 687 -700Q664 -700 648 -715.5Q632 -731 632 -754Q632 -777 648 -793Q664 -809 687 -809ZM687 -589Q710 -589 726 -573Q742 -557 742 -534Q742 -511 726 -495.5Q710 -480 687 -480Q664 -480 648 -495.5Q632 -511 632 -534Q632 -557 648 -573Q664 -589 687 -589Z"
     private const val BRACE = "M53 -509Q84 -511 107 -533Q130 -555 130 -595Q130 -615 125 -634Q120 -653 108 -671Q85 -706 67.5 -743Q50 -780 50 -835Q50 -879 71.5 -913Q93 -947 129 -969.5Q165 -992 207 -1000L211 -976Q167 -954 139 -917Q111 -880 111 -833Q111 -807 119.5 -778.5Q128 -750 144 -718Q176 -654 176 -602Q176 -577 168 -558Q163 -545 152 -531.5Q141 -518 131 -509Q121 -500 117 -500Q138 -490 157 -461.5Q176 -433 176 -398Q176 -345 144 -283Q111 -220 111 -167Q111 -120 139 -83.5Q167 -47 211 -24L207 0Q165 -8 129 -30.5Q93 -53 71.5 -87.5Q50 -122 50 -165Q50 -210 60.5 -240.5Q71 -271 90 -298Q105 -320 117.5 -347Q130 -374 130 -405Q130 -445 107.5 -466Q85 -487 53 -491Z"
 
+
+    // Accidentals: x starts at 0; y = 0 is the line or space of the note they belong to.
+    private const val SHARP = "M47 190 0 202V99L47 85V-58L0 -46V-146L47 -159V-355H78V-167L145 -183V-378H176V-191L225 -202V-103L176 -89V54L225 42V145L176 157V345H145V165L78 183V378H47ZM78 77 145 61V-83L78 -66Z"
+    private const val FLAT = "M0 -510H31V-120Q68 -157 115 -157Q147 -157 173 -135.5Q199 -114 199 -73Q199 -41 180 -14Q161 13 129 40L60 99Q41 115 26 130.5Q11 146 0 160ZM31 93Q57 65 75 41.5Q93 18 103 0Q114 -19 119.5 -35Q125 -51 125 -65Q125 -93 112 -105.5Q99 -118 84 -118Q68 -118 52.5 -106.5Q37 -95 31 -75Z"
+    private const val NATURAL = "M145 141 0 178V-354H33V-147L176 -184V353H145ZM31 76 147 48V-80L31 -51Z"
+
+    /** Widths of the accidentals, in the same units. */
+    const val SHARP_W = 225f
+    const val FLAT_W = 199f
+    const val NATURAL_W = 176f
+
     val treble: Path by lazy { PathParser().parsePathString(TREBLE).toPath() }
     val bass: Path by lazy { PathParser().parsePathString(BASS).toPath() }
     val brace: Path by lazy { PathParser().parsePathString(BRACE).toPath() }
+    val sharp: Path by lazy { PathParser().parsePathString(SHARP).toPath() }
+    val flat: Path by lazy { PathParser().parsePathString(FLAT).toPath() }
+    val natural: Path by lazy { PathParser().parsePathString(NATURAL).toPath() }
 }
