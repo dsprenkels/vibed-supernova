@@ -159,7 +159,7 @@ private fun tileLabel(card: NoteCard): String {
         c != null -> when (card.ask) {
             nl.as8.vibed.supernova.core.ChordAsk.PLAY -> "${c.name} · play"
             nl.as8.vibed.supernova.core.ChordAsk.NAME -> "${c.name} · name"
-            nl.as8.vibed.supernova.core.ChordAsk.NUMERAL -> "${c.degree.romanIn(c.key)} in ${c.key.short}${if (c.key.minor) "m" else ""}"
+            nl.as8.vibed.supernova.core.ChordAsk.NUMERAL -> "${c.degree.romanIn(c.key)} in ${c.key.short}${if (c.key.minor) " min" else ""}"
         }
         card.key != null && !card.askKey -> card.sounding.label
         else -> card.label

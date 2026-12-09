@@ -263,9 +263,9 @@ class ScreenshotTest {
 
     @Test fun introRaisedSeventh() = introShot("53-intro-c-sharp-in-d-minor", Curriculum.stage("keyminor").newNotes[1])
 
-    @Test fun introMinorV7() = introShot("54-intro-chord-a7", chordCard("chordsminor", 1))
+    @Test fun introMinorV7() = introShot("54-intro-chord-a7", chordCard("chordsDm", 1))
 
-    @Test fun minorNumeral() = lesson("55-lesson-numeral-minor", chordCard("chordsminor", 17), null, blackKeys = true)
+    @Test fun minorNumeral() = lesson("55-lesson-numeral-minor", chordCard("chordsAm", 8), null, blackKeys = true)
 
     @Test fun chordNumeral() = lesson("44-lesson-numeral", chordCard("chordsF", 8), null, blackKeys = true)
 

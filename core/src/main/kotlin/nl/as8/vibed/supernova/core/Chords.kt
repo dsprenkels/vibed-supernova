@@ -37,7 +37,7 @@ enum class ChordAsk(val code: String) {
  * A written chord in a key: [notes] are the written notes from low to high (the key
  * signature applies to them), [inversion] says which chord tone is at the bottom
  * (0 = root, 1 = third, 2 = fifth). [handPosition] marks the short V7 that beginners play
- * near the ${Degree.I.romanIn(c.key)} chord (fifth left out).
+ * near the I chord (fifth left out).
  */
 data class ChordSpec(val key: MajorKey, val degree: Degree, val inversion: Int, val notes: List<Pitch>, val handPosition: Boolean = false) {
     /** The root, with the key signature applied: "G" for V in C. */
@@ -104,9 +104,10 @@ object ChordHelp {
         return when (c.degree) {
             Degree.I -> "i is the chord on the home note of ${c.key.label}: $t. Lower-case numerals mean minor chords: " +
                 "a minor 3rd and a perfect 5th, which sounds darker than major."
-            Degree.IV -> "iv is the chord on the 4th note of the ${c.key.label} scale: $t, also minor."
-            else -> "V7 is the chord on the 5th note with a 7th on top: $t. The $raised isn't in the key signature: " +
-                "minor keys raise their 7th note so V7 pulls home, and the music writes the ♯ each time."
+            Degree.IV -> "iv is the chord on the 4th note of the ${c.key.label} scale: $t, also minor. " +
+                "Same chord, different job: ${c.name} is also i in ${c.root.letterLabel} minor."
+            else -> "V7 is built on the 5th note of the ${c.key.label} scale: $t. Its $raised is the key's 7th note raised a half step. " +
+                "It isn't in the signature, so the music writes the ♯. That raised note leads up to the home note ${c.key.short}."
         }
     }
 
@@ -116,7 +117,7 @@ object ChordHelp {
         return when {
             c.handPosition -> {
                 val seventh = c.tones.last()
-                "Near the ${Degree.I.romanIn(c.key)} chord you play its short form, ${c.played}: the 5th is left out. $seventh is the 7th. " +
+                "Near the ${Degree.I.romanIn(c.key)} chord you play its short form, ${c.played}: the 5th is left out. $seventh is the chord's 7th. " +
                     "Two notes that touch (a 2nd) give it away: the upper one, $root, is the root. ${movesFromI(c)}"
             }
             c.inversion == 0 -> "Root position: the root $root is at the bottom, the notes stacked line-line-line or space-space-space."

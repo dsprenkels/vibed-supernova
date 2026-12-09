@@ -48,6 +48,7 @@ fun ChunkyButton(
     enabled: Boolean = true,
     height: Dp = 54.dp,
     icon: Icon? = null,
+    caps: Boolean = true,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -75,7 +76,7 @@ fun ChunkyButton(
                 Spacer(Modifier.width(8.dp))
             }
             Text(
-                text.uppercase(), color = if (enabled) textColor else Nova.textDim,
+                if (caps) text.uppercase() else text, color = if (enabled) textColor else Nova.textDim,
                 fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, letterSpacing = 1.2.sp,
             )
         }

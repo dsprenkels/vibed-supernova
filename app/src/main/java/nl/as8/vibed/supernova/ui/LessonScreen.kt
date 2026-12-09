@@ -309,7 +309,8 @@ fun LessonView(
             }
             if (card.askKey) {
                 Text(
-                    "Tap its home note (tonic), in any octave", Modifier.padding(start = 20.dp, bottom = 2.dp),
+                    card.key!!.let { k -> if (k.minor) "Same signature as ${k.relativeMajor.label}: tap the minor key's home note" else "Tap its home note (tonic), in any octave" },
+                    Modifier.padding(start = 20.dp, bottom = 2.dp),
                     color = Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 15.sp,
                 )
             }
@@ -364,7 +365,7 @@ private fun NumeralChoices(card: NoteCard, answer: Answer?, scaffold: Boolean, m
                     answer.givenMidi == d.answerCode -> Nova.red to Nova.redDark
                     else -> Nova.panelHi to Nova.panelLo
                 }
-                ChunkyButton(d.romanIn(card.chord!!.key), { if (answer == null) onPick(d.answerCode) }, Modifier.weight(1f), color = face, lip = lip, height = 72.dp)
+                ChunkyButton(d.romanIn(card.chord!!.key), { if (answer == null) onPick(d.answerCode) }, Modifier.weight(1f), color = face, lip = lip, height = 72.dp, caps = false)
             }
         }
         if (scaffold) {
@@ -415,7 +416,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             Text(
                 when {
                     card.chord != null -> when (card.ask) {
-                        ChordAsk.PLAY -> "${card.chord!!.name} · ${card.chord!!.degree.romanIn(card.chord!!.key)}"
+                        ChordAsk.PLAY -> card.chord!!.let { c -> "${c.name} · ${c.degree.romanIn(c.key)}" + if (c.key.minor) " in ${c.key.short}m" else "" }
                         ChordAsk.NAME -> "Name the chord"
                         ChordAsk.NUMERAL -> "Number the chord"
                     }

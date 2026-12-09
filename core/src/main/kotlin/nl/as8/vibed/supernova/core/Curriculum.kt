@@ -74,8 +74,9 @@ fun keyNameHint(key: MajorKey): String {
     val n = key.signatureWords.replaceFirstChar { it.uppercase() }
     if (key.minor) {
         val major = key.relativeMajor
+        val sixth = Pitch(Pitch.of(major.tonic, 4, major.tonicAccidental).diatonic + 5)
         return "$n${if (key.count != 0) " (${key.signatureNames})" else ""} is ${major.label} or its relative minor, ${key.label}. " +
-            "The minor key is 3 half steps below the major one: ${minorThirdDown(major)}."
+            "The minor key is 3 half steps below the major one (${minorThirdDown(major)}), or the 6th note of the ${major.label} scale: ${sixth.letter.name}."
     }
     return when {
         key.count == 0 -> "No sharps or flats means C major: its scale uses only white keys."
@@ -87,18 +88,23 @@ fun keyNameHint(key: MajorKey): String {
     }
 }
 
+/** "D E F G A B♭ C♯ D": the minor scale with its 7th raised. */
+fun harmonicMinor(key: MajorKey): String = (0..7).joinToString(" ") { i ->
+    val l = Letter.entries[(key.tonic.ordinal + i) % 7]
+    l.name + when (key.alter(l) + if (l == key.leadingLetter) 1 else 0) { 1 -> "♯"; -1 -> "♭"; else -> "" }
+}
+
 /** "F, E, E♭, D": three half steps down from a major key's home note to its relative minor's. */
 fun minorThirdDown(major: MajorKey): String {
     val top = Pitch.of(major.tonic, 4, major.tonicAccidental).midi
     val names = mapOf(0 to "C", 1 to "C♯", 2 to "D", 3 to "E♭", 4 to "E", 5 to "F", 6 to "F♯", 7 to "G", 8 to "A♭", 9 to "A", 10 to "B♭", 11 to "B")
-    return (0..3).joinToString(" → ") { names.getValue(Math.floorMod(top - it, 12)) }
+    return (0..3).joinToString("\u00A0→\u00A0") { names.getValue(Math.floorMod(top - it, 12)) }
 }
 
 /** The first time you meet a key: why it has its signs, then how to recognise it. */
 fun keyIntro(key: MajorKey): String =
-    if (key.minor) "Every major key has a relative minor with the same key signature. " + keyNameHint(key) +
-        " The signature alone can't tell them apart, so the question says which one it asks for. In the music, minor pieces usually start and end on " +
-        "${key.short}, and its raised 7th, ${Pitch.of(key.leadingLetter, 4, key.alter(key.leadingLetter) + 1).letterLabel}, keeps showing up."
+    if (key.minor) keyNameHint(key) + " In the music, minor pieces usually start and end on ${key.short}, and use its raised 7th, " +
+        "${Pitch.of(key.leadingLetter, 4, key.alter(key.leadingLetter) + 1).letterLabel}: the harmonic minor scale, ${harmonicMinor(key)}."
     else if (key.count == 0) keyNameHint(key) + " Every other major key needs some sharps or flats."
     else "The ${key.label} scale is ${key.scale}. To sound major it needs ${key.signatureNames}; instead of writing " +
         "${if (Math.abs(key.count) == 1) "that sign" else "those signs"} every time, ${if (Math.abs(key.count) == 1) "it goes" else "they go"} " +
@@ -112,7 +118,7 @@ fun keyNoteHint(card: NoteCard): String {
     if (p.accidental != 0) {
         // The raised 7th of a minor key: a sign in the music, not in the signature.
         return "In ${key.label} the 7th note, ${p.letter.name}, is usually raised to ${p.letterLabel}. It isn't in the key signature, " +
-            "so the music writes the ${if (p.accidental > 0) "♯" else "♮"} each time. Read ${p.natural.label}, then go a half step up: ${p.label}."
+            "so the music writes the ${if (p.accidental > 0) "♯" else "♮"} wherever it's needed (it lasts to the end of the bar). Read ${p.natural.label}, then go a half step up: ${p.label}."
     }
     return if (s.accidental != 0) {
         "The key signature has ${p.letter.name}${if (s.accidental > 0) "♯" else "♭"}: every ${p.letter.name} is played " +
@@ -216,11 +222,8 @@ object Curriculum {
         // Then, as in the adult method books, the relative minors of F and C, with the
         // raised 7th (C♯, G♯) that every minor piece uses. Written as a sign in the music.
         minorKeyStage(),
-        Stage(
-            "chordsminor", "Chords in D and A minor", "Dm (i) · A7 (V7) · Gm (iv), Am (i) · E7 (V7) · Dm (iv)",
-            chordCards(MajorKey.DM, i = "D3 F3 A3", v7 = "C#3 G3 A3", iv = "D3 G3 B3") +
-                chordCards(MajorKey.AM, i = "A2 C3 E3", v7 = "G#2 D3 E3", iv = "A2 D3 F3"),
-        ),
+        chordStage(MajorKey.DM, i = "D3 F3 A3", v7 = "C#3 G3 A3", iv = "D3 G3 B3"),
+        chordStage(MajorKey.AM, i = "A2 C3 E3", v7 = "G#2 D3 E3", iv = "A2 D3 F3"),
         keyStage(MajorKey.D, t("F4", "C5", "A4") + b("F3", "C3", "G2")),
         chordStage(MajorKey.D, i = "D3 F3 A3", v7 = "C3 G3 A3", iv = "D3 G3 B3"),
         keyStage(MajorKey.BB, t("B4", "E5", "D5") + b("B2", "E3", "F3")),
@@ -254,7 +257,7 @@ object Curriculum {
     private fun chordStage(key: MajorKey, i: String, v7: String, iv: String): Stage {
         val cards = chordCards(key, i, v7, iv)
         val names = cards.take(3).joinToString(" · ") { "${it.chord!!.name} (${it.chord.degree.romanIn(key)})" }
-        return Stage("chords${key.code}", "Chords in ${key.short}", names, cards)
+        return Stage("chords${key.code}", "Chords in ${if (key.minor) key.label else key.short}", names, cards)
     }
 
     private fun chordCards(key: MajorKey, i: String, v7: String, iv: String): List<NoteCard> {
@@ -293,8 +296,8 @@ object Curriculum {
     private fun minorKeyStage(): Stage {
         val dm = MajorKey.DM
         val am = MajorKey.AM
-        val cards = listOf(NoteCard.keyName(Clef.TREBLE, dm)) + t("C#5", "B4").map { it.copy(key = dm) } +
-            NoteCard.keyName(Clef.TREBLE, am) + t("G#4").map { it.copy(key = am) } +
+        val cards = listOf(NoteCard.keyName(Clef.TREBLE, dm)) + t("C#5", "C5", "B4").map { it.copy(key = dm) } +
+            NoteCard.keyName(Clef.TREBLE, am) + t("G#4", "G4").map { it.copy(key = am) } +
             NoteCard.keyName(Clef.BASS, dm) + b("C#3").map { it.copy(key = dm) } +
             NoteCard.keyName(Clef.BASS, am) + b("G#2").map { it.copy(key = am) }
         return Stage("keyminor", "D minor and A minor", "Relative minors of F and C, with C♯ and G♯", cards)
