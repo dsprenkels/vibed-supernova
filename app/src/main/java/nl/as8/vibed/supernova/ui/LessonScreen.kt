@@ -115,7 +115,7 @@ fun promptFor(card: NoteCard, kind: LessonKind, tapped: Int = 0): String {
             "Play all ${card.playMidis.size} keys" + if (tapped > 0) " · $tapped/${card.playMidis.size}" else ""
         c != null && card.ask == ChordAsk.NAME -> "Which chord? Tap its root"
         c != null -> "Which chord in ${c.key.label}?"
-        card.askKey -> "Which major key?"
+        card.askKey -> "Which ${card.key!!.mode} key?"
         kind == LessonKind.SPEED -> "Speed round"
         kind == LessonKind.REVIEW -> "Practice"
         kind == LessonKind.TEST_OUT -> "Skip-ahead test"
@@ -286,8 +286,8 @@ fun LessonView(
                             // Link the letter name and the number every time.
                             when (card.ask) {
                                 ChordAsk.PLAY -> ""
-                                ChordAsk.NAME -> if (c.degree.seventh) " ${c.name}, root ${c.root.letterLabel}" else " ${c.name} = ${c.degree.roman}"
-                                ChordAsk.NUMERAL -> " ${c.name} = ${c.degree.roman}"
+                                ChordAsk.NAME -> if (c.degree.seventh) " ${c.name}, root ${c.root.letterLabel}" else " ${c.name} = ${c.degree.romanIn(c.key)}"
+                                ChordAsk.NUMERAL -> " ${c.name} = ${c.degree.romanIn(c.key)}"
                             }
                         } ?: "")
                         answer != null && isSpeed -> "It was ${card.label}"
@@ -364,13 +364,13 @@ private fun NumeralChoices(card: NoteCard, answer: Answer?, scaffold: Boolean, m
                     answer.givenMidi == d.answerCode -> Nova.red to Nova.redDark
                     else -> Nova.panelHi to Nova.panelLo
                 }
-                ChunkyButton(d.roman, { if (answer == null) onPick(d.answerCode) }, Modifier.weight(1f), color = face, lip = lip, height = 72.dp)
+                ChunkyButton(d.romanIn(card.chord!!.key), { if (answer == null) onPick(d.answerCode) }, Modifier.weight(1f), color = face, lip = lip, height = 72.dp)
             }
         }
         if (scaffold) {
             Spacer(Modifier.height(12.dp))
             Text(
-                "Count up the ${card.chord!!.key.label} scale: I is the home note, IV is built on the 4th, V7 on the 5th.",
+                card.chord!!.key.let { k -> "Count up the ${k.label} scale: ${Degree.I.romanIn(k)} is the home note, ${Degree.IV.romanIn(k)} is built on the 4th, V7 on the 5th." },
                 Modifier.fillMaxWidth(), color = Nova.textDim, fontSize = 14.sp, textAlign = TextAlign.Center,
             )
         }
@@ -415,7 +415,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
             Text(
                 when {
                     card.chord != null -> when (card.ask) {
-                        ChordAsk.PLAY -> "${card.chord!!.name} · ${card.chord!!.degree.roman}"
+                        ChordAsk.PLAY -> "${card.chord!!.name} · ${card.chord!!.degree.romanIn(card.chord!!.key)}"
                         ChordAsk.NAME -> "Name the chord"
                         ChordAsk.NUMERAL -> "Number the chord"
                     }
@@ -430,7 +430,7 @@ fun IntroView(card: NoteCard, index: Int, count: Int, range: Pair<Pitch, Pitch>,
                     card.chord != null -> when (card.ask) {
                         ChordAsk.PLAY -> "Play all its keys: ${card.chord!!.played} (${card.chord!!.inversionName})"
                         ChordAsk.NAME -> "Tap its root, in any octave: ${card.chord!!.root.letterLabel} for ${card.chord!!.name}"
-                        ChordAsk.NUMERAL -> "I, IV or V7 in ${card.chord!!.key.label}? This one is ${card.chord!!.degree.roman}"
+                        ChordAsk.NUMERAL -> card.chord!!.let { c -> "${Degree.I.romanIn(c.key)}, ${Degree.IV.romanIn(c.key)} or V7 in ${c.key.label}? This one is ${c.degree.romanIn(c.key)}" }
                     }
                     card.askKey -> "${card.key!!.signatureWords.replaceFirstChar { it.uppercase() }} · tap ${card.key!!.short}, the home note (tonic), in any octave"
                     card.key != null -> "Written ${card.pitch.label}, in ${card.key!!.label} (${card.clef.label} clef)"

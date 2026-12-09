@@ -90,4 +90,34 @@ class ChordTest {
         assertTrue(ChordHelp.about(iv.chord!!).contains("C stays, E→F, G→A"))
         assertTrue(ChordHelp.about(Curriculum.stage("inversions").newNotes.first { it.chord!!.degree == Degree.V }.chord!!).contains("G7 without its 7th"))
     }
+
+    @Test fun minorKeysFollowFAndC() {
+        val ids = Curriculum.stages.map { it.id }
+        assertTrue(ids.indexOf("chordsF") < ids.indexOf("keyminor"))
+        assertEquals(ids.indexOf("keyminor") + 1, ids.indexOf("chordsminor"))
+        assertTrue(ids.indexOf("chordsminor") < ids.indexOf("keyD"))
+        val chords = Curriculum.stage("chordsminor").newNotes.map { it.chord!! }.distinct()
+        assertEquals(listOf("Dm", "A7", "Gm", "Am", "E7", "Dm"), chords.map { it.name })
+        assertEquals(listOf("i", "V7", "iv", "i", "V7", "iv"), chords.map { it.degree.romanIn(it.key) })
+        assertEquals(listOf("A", "C♯", "E", "G"), chords[1].tones)
+        assertEquals(listOf("C♯", "G", "A"), chords[1].played.split(" "))
+        assertEquals(listOf("G", "B♭", "D"), chords[2].tones)
+        assertEquals("Dm (iv in A minor)", chords[5].title)
+        assertTrue(ChordHelp.about(chords[1]).contains("From D F A: D→C♯, F→G, A stays."))
+        val a7 = Curriculum.stage("chordsminor").newNotes[1]
+        assertTrue(mistakeHint(a7, Pitch.parse("C3").midi).startsWith("You played C, but there's a sharp in front of it: C♯."))
+    }
+
+    @Test fun minorKeyNames() {
+        val dm = NoteCard.keyName(Clef.TREBLE, MajorKey.DM)
+        assertEquals("D minor", dm.label)
+        assertTrue(dm.accepts(Pitch.parse("D5").midi))
+        assertTrue(mistakeHint(dm, Pitch.parse("F4").midi).startsWith("F is the major key with this signature"))
+        assertTrue(keyNameHint(MajorKey.AM).contains("C → B → B♭ → A"))
+        val cs = Curriculum.stage("keyminor").newNotes.first { it.pitch == Pitch.parse("C#5") }
+        assertEquals(Pitch.parse("C#5"), cs.sounding)
+        assertTrue(mistakeHint(cs, Pitch.parse("C5").midi).contains("raised to C♯"))
+        assertEquals(cs, NoteCard.parse(cs.id))
+        assertEquals(MajorKey.F, MajorKey.DM.relativeMajor)
+    }
 }

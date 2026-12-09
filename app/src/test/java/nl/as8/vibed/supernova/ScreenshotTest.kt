@@ -253,6 +253,20 @@ class ScreenshotTest {
 
     @Test fun introNumeralQuestion() = introShot("50-intro-numeral-question", chordCard("chordsC", 6))
 
+    private val keyDm = nl.as8.vibed.supernova.core.MajorKey.DM
+
+    @Test fun introMinorKey() = introShot("51-intro-key-d-minor", NoteCard.keyName(nl.as8.vibed.supernova.core.Clef.TREBLE, keyDm))
+
+    @Test fun minorKeyWrong() = NoteCard.keyName(nl.as8.vibed.supernova.core.Clef.TREBLE, keyDm).let { c ->
+        lesson("52-lesson-which-minor-key-wrong", c, Answer(c, 65, 2600, true), blackKeys = true)
+    }
+
+    @Test fun introRaisedSeventh() = introShot("53-intro-c-sharp-in-d-minor", Curriculum.stage("keyminor").newNotes[1])
+
+    @Test fun introMinorV7() = introShot("54-intro-chord-a7", chordCard("chordsminor", 1))
+
+    @Test fun minorNumeral() = lesson("55-lesson-numeral-minor", chordCard("chordsminor", 17), null, blackKeys = true)
+
     @Test fun chordNumeral() = lesson("44-lesson-numeral", chordCard("chordsF", 8), null, blackKeys = true)
 
     @Test fun chordNumeralWrong() = chordCard("chordsF", 8).let { c ->

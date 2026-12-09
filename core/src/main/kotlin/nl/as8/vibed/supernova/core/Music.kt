@@ -80,17 +80,30 @@ enum class Clef(val code: String, val bottomLine: Pitch, val label: String) {
 }
 
 /**
- * A major key, by its key signature. [count] is the number of sharps (positive) or flats
+ * A key, by its key signature. [count] is the number of sharps (positive) or flats
  * (negative). Sharps are always added in the order F C G D A E B, flats in B E A D G C F.
+ * A [minor] key shares its signature with its relative major, a minor 3rd higher.
+ * (Named MajorKey because the majors came first; the stored ids depend on it.)
  */
-enum class MajorKey(val code: String, val tonic: Letter, val tonicAccidental: Int, val count: Int) {
+enum class MajorKey(val code: String, val tonic: Letter, val tonicAccidental: Int, val count: Int, val minor: Boolean = false) {
     C("C", Letter.C, 0, 0),
     G("G", Letter.G, 0, 1),
     D("D", Letter.D, 0, 2),
     A("A", Letter.A, 0, 3),
     F("F", Letter.F, 0, -1),
     BB("Bb", Letter.B, -1, -2),
-    EB("Eb", Letter.E, -1, -3);
+    EB("Eb", Letter.E, -1, -3),
+    DM("Dm", Letter.D, 0, -1, true),
+    AM("Am", Letter.A, 0, 0, true);
+
+    /** "major" or "minor". */
+    val mode: String get() = if (minor) "minor" else "major"
+
+    /** The major key with the same signature: F for D minor. */
+    val relativeMajor: MajorKey get() = if (!minor) this else entries.first { !it.minor && it.count == count }
+
+    /** A minor key raises its 7th note in V and V7 (C to C♯ in D minor), so V leads home. */
+    val leadingLetter: Letter get() = Letter.entries[(tonic.ordinal + 6) % 7]
 
     /** The letters the signature changes, in the order they are written. */
     val signature: List<Letter> get() =
@@ -101,7 +114,7 @@ enum class MajorKey(val code: String, val tonic: Letter, val tonicAccidental: In
 
     /** "G", "B♭". */
     val short: String get() = tonic.name + when (tonicAccidental) { 1 -> "♯"; -1 -> "♭"; else -> "" }
-    val label: String get() = "$short major"
+    val label: String get() = "$short $mode"
 
     /** "one sharp", "two flats". */
     val signatureWords: String get() {
