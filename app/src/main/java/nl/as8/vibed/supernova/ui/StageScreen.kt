@@ -46,7 +46,7 @@ val STAR_NAMES = listOf("Learned", "Solid", "Mastered")
 
 /** Five dots in groups of 2, 2 and 1, so they line up with the three stars. */
 @Composable
-fun Dots(dots: Int, modifier: Modifier = Modifier, refresh: Boolean = false, size: Dp = 7.dp) {
+fun Dots(dots: Int, modifier: Modifier = Modifier, refresh: Boolean = false, size: Dp = 7.dp, light: Boolean = false) {
     val on = when {
         refresh -> Nova.orange
         dots >= 5 -> Nova.gold
@@ -56,7 +56,9 @@ fun Dots(dots: Int, modifier: Modifier = Modifier, refresh: Boolean = false, siz
         for (k in 0 until 5) {
             if (k == 2 || k == 4) Spacer(Modifier.width(size * 0.9f))
             else if (k > 0) Spacer(Modifier.width(size * 0.35f))
-            Box(Modifier.size(size).clip(CircleShape).background(if (k < dots) on else Nova.outline))
+            // An empty dot is only a ring, so it can't be mistaken for an earned one.
+            if (k < dots) Box(Modifier.size(size).clip(CircleShape).background(on))
+            else Box(Modifier.size(size).border(1.5.dp, if (light) Nova.inkSoft else Nova.textDim.copy(alpha = 0.6f), CircleShape))
         }
     }
 }
@@ -66,7 +68,7 @@ fun Dots(dots: Int, modifier: Modifier = Modifier, refresh: Boolean = false, siz
  * and a way to practise just this stage.
  */
 @Composable
-fun StageScreen(stage: Stage, s: GameState, onBack: () -> Unit, onStart: () -> Unit, onPractise: () -> Unit) {
+fun StageScreen(stage: Stage, s: GameState, onBack: () -> Unit, onPractise: () -> Unit) {
     val cards = Progress.weakest(s, stage)
     val stars = Progress.stars(s, stage)
     val next = Progress.nextStar(s, stage)
@@ -88,22 +90,18 @@ fun StageScreen(stage: Stage, s: GameState, onBack: () -> Unit, onStart: () -> U
                     for (k in 1..3) {
                         val need = Progress.STAR_DOTS[k - 1]
                         val there = cards.count { s.mem(it).box >= need }
-                        StarTile(k, earned = k <= stars, next = k == next.star, need = need, there = there, total = cards.size, Modifier.weight(1f))
+                        StarTile(
+                            k, earned = k <= stars, next = k == next.star, need = need, there = there, total = cards.size,
+                            lessons = if (k == 1 && next.lessonsNeeded > 0) next.lessonsDone else null, modifier = Modifier.weight(1f),
+                        )
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Get a note right the first time, and quickly, to earn a dot: one per lesson. A mistake takes it back to one dot. " +
-                        "A star needs every note at its dots. Stars you've earned stay.",
+                    "Right the first time and quick (under 4 s, later 3 s and 2 s): +1 dot, once per lesson. " +
+                        "A mistake: back to 1 dot. Stars you earn stay." + if (next.lessonsNeeded > 0) " A mix stage also needs 2 lessons." else "",
                     color = Nova.textDim, fontSize = 14.sp, lineHeight = 19.sp,
                 )
-                if (next.lessonsNeeded > 0) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "A mix stage also needs two lessons: ${next.lessonsDone} of 2 done.",
-                        color = Nova.textDim, fontSize = 14.sp, lineHeight = 19.sp,
-                    )
-                }
                 Spacer(Modifier.height(14.dp))
                 SectionTitle(if (stars >= 3) "All mastered" else "Weakest first")
                 Spacer(Modifier.height(8.dp))
@@ -118,18 +116,16 @@ fun StageScreen(stage: Stage, s: GameState, onBack: () -> Unit, onStart: () -> U
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 val met = cards.any { s.introduced(it) }
                 ChunkyButton(
-                    "Practise this stage", onPractise, Modifier.fillMaxWidth(), color = Nova.violet, lip = Nova.violetDark,
+                    "Practice this stage", onPractise, Modifier.fillMaxWidth(), color = Nova.violet, lip = Nova.violetDark,
                     icon = Icon.HEART, enabled = met,
                 )
-                Spacer(Modifier.height(10.dp))
-                ChunkyButton("Start lesson", onStart, Modifier.fillMaxWidth(), height = 46.dp, icon = Icon.PLAY)
             }
         }
     }
 }
 
 @Composable
-private fun StarTile(k: Int, earned: Boolean, next: Boolean, need: Int, there: Int, total: Int, modifier: Modifier) {
+private fun StarTile(k: Int, earned: Boolean, next: Boolean, need: Int, there: Int, total: Int, lessons: Int?, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.clip(shape).background(if (next) Nova.panelHi else Nova.panelLo)
@@ -144,7 +140,7 @@ private fun StarTile(k: Int, earned: Boolean, next: Boolean, need: Int, there: I
         Dots(need, size = 6.dp)
         Spacer(Modifier.height(4.dp))
         Text(
-            if (earned) "Earned" else "$there of $total",
+            if (earned) "Earned" else "$there of $total" + if (lessons != null) "\n$lessons of 2 lessons" else "",
             color = if (earned) Nova.gold else Nova.textDim, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center,
         )
     }
@@ -160,7 +156,7 @@ private fun ProgressTile(card: NoteCard, s: GameState, stage: Stage, small: Bool
     val bg = if (met) Nova.paper else lerp(Nova.paper, Nova.panel, 0.55f)
     Column(
         modifier.clip(shape).background(bg)
-            .border(3.dp, if (refresh) Nova.orange else if (dots >= 5) Nova.gold else Color.Transparent, shape)
+            .border(3.dp, if (refresh) Nova.orange else Color.Transparent, shape)
             .padding(top = 4.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -168,16 +164,16 @@ private fun ProgressTile(card: NoteCard, s: GameState, stage: Stage, small: Bool
             Canvas(Modifier.width(if (small) 60.dp else 76.dp).height(if (small) 70.dp else 88.dp)) { drawMiniStaff(card, Nova.ink, bg) }
         }
         Text(
-            tileLabel(card), color = Nova.ink.copy(alpha = if (met) 1f else 0.5f), fontWeight = FontWeight.Black,
+            tileLabel(card), color = Nova.ink, fontWeight = FontWeight.Black,
             fontSize = if (small || card.key != null) 11.sp else 14.sp, maxLines = 1,
         )
         Spacer(Modifier.height(4.dp))
         if (!met) {
-            Text("not met yet", color = Nova.inkSoft, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text("New", color = Nova.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         } else {
-            Dots(dots, refresh = refresh, size = if (small) 5.dp else 7.dp)
+            Dots(dots, refresh = refresh, size = if (small) 6.dp else 8.dp, light = true)
             if (refresh && !small) {
-                Text("refresh", color = Nova.orangeDark, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                Text("slipped back", color = Nova.orangeDark, fontWeight = FontWeight.Black, fontSize = 11.sp)
             }
         }
     }
@@ -187,7 +183,7 @@ private fun ProgressTile(card: NoteCard, s: GameState, stage: Stage, small: Bool
 @Composable
 fun NextStarCard(stage: Stage, s: GameState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val next = Progress.nextStar(s, stage)
-    val weak = Progress.weakest(s, stage).filter { s.introduced(it) }.take(3)
+    val needed = Progress.stillNeeded(s, stage)
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Nova.panelLo)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
@@ -210,10 +206,15 @@ fun NextStarCard(stage: Stage, s: GameState, onClick: () -> Unit, modifier: Modi
             brush = Brush.horizontalGradient(listOf(Nova.gold, Nova.orange)))
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (weak.isNotEmpty() && next.star <= 3) {
-                Text("Weakest: ", color = Nova.textDim, fontSize = 13.sp)
-                Text(weak.joinToString(" · ") { tileLabel(it) }, color = Nova.text, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    maxLines = 1, modifier = Modifier.weight(1f))
+            if (needed.isNotEmpty()) {
+                // Which notes stand between you and the next star; slipped ones say so.
+                val slipped = needed.count { Progress.needsRefresh(s, stage, it) }
+                Text("Still needed: ", color = Nova.textDim, fontSize = 13.sp)
+                Text(
+                    needed.take(3).joinToString(" · ") { tileLabel(it) } + (if (needed.size > 3) " +${needed.size - 3}" else "") +
+                        if (slipped > 0) " ($slipped slipped)" else "",
+                    color = Nova.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f),
+                )
             } else {
                 Spacer(Modifier.weight(1f))
             }

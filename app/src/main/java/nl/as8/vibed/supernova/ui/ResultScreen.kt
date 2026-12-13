@@ -164,7 +164,7 @@ fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit, 
                 if (r.dotUp.isNotEmpty()) {
                     Spacer(Modifier.height(18.dp))
                     Column(appear(1.75f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        SectionTitle("One dot closer")
+                        SectionTitle("Earned a dot")
                         Spacer(Modifier.height(8.dp))
                         NoteChips(r.dotUp, Nova.violet)
                     }

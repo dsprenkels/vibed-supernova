@@ -135,12 +135,12 @@ class ScreenshotTest {
 
     @Test fun homeNextStar() = shoot("56-home-next-star") { HomeScreen(amber, now, today, {}, {}, {}, {}, {}) }
 
-    @Test fun stageTreble() = shoot("57-stage-treble") { StageScreen(Curriculum.stage("treble"), amber, {}, {}, {}) }
+    @Test fun stageTreble() = shoot("57-stage-treble") { StageScreen(Curriculum.stage("treble"), amber, {}, {}) }
 
-    @Test fun stageBass() = shoot("58-stage-bass") { StageScreen(Curriculum.stage("bass"), amber, {}, {}, {}) }
+    @Test fun stageBass() = shoot("58-stage-bass") { StageScreen(Curriculum.stage("bass"), amber, {}, {}) }
 
     @Test fun stageMix() = shoot("59-stage-mix") {
-        StageScreen(Curriculum.stage("mix1"), amber.copy(stageLessons = mapOf("mix1" to 1)), {}, {}, {})
+        StageScreen(Curriculum.stage("mix1"), amber.copy(stageLessons = mapOf("mix1" to 1)), {}, {})
     }
 
     @Test fun resultDots() = shoot("60-result-dots") {

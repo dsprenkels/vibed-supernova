@@ -196,7 +196,6 @@ class MainActivity : ComponentActivity() {
                 val st = nl.as8.vibed.supernova.core.Curriculum.stage(sc.stageId)
                 StageScreen(
                     st, state, onBack = { screen = Screen.Home },
-                    onStart = { Planner.resumePlan(state)?.takeIf { it.stageId == st.id }?.let { resume(it) } ?: start(LessonKind.LESSON, st) },
                     onPractise = { start(LessonKind.REVIEW, st) },
                 )
             }

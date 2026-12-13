@@ -328,7 +328,7 @@ private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onSta
                 SectionTitle("Stage ${Curriculum.indexOf(stage.id) + 1}")
                 Text(stage.title, color = Nova.text, style = TextStyle(fontWeight = FontWeight.Black, fontSize = 22.sp))
             }
-            StarRow(Progress.stars(s, stage), true)
+            Progress.stars(s, stage).takeIf { it > 0 }?.let { StarRow(it, true) }
         }
         Spacer(Modifier.height(8.dp))
         NextStarCard(stage, s, onDetails)

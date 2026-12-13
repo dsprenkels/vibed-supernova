@@ -213,9 +213,16 @@ object Progress {
         return NextStar(star, ready, cards.size, frac, lessons, needLessons)
     }
 
-    /** A stage's cards, weakest first: fewest dots, then slowest. */
+    /** A stage's cards, weakest first: fewest dots, then slowest. Notes you haven't met come last. */
     fun weakest(s: GameState, stage: Stage): List<NoteCard> =
-        cardsOf(stage).sortedWith(compareBy({ s.mem(it).box }, { -s.mem(it).avgMs }))
+        cardsOf(stage).sortedWith(compareBy({ !s.introduced(it) }, { s.mem(it).box }, { -s.mem(it).avgMs }))
+
+    /** The cards that still need dots for the next star, weakest first. */
+    fun stillNeeded(s: GameState, stage: Stage): List<NoteCard> {
+        val star = stars(s, stage) + 1
+        if (star > 3) return emptyList()
+        return weakest(s, stage).filter { s.mem(it).box < STAR_DOTS[star - 1] }
+    }
 
     /** Stars from the notes as they are now: the weakest note decides. Mix stages also need two lessons. */
     fun liveStars(s: GameState, stage: Stage): Int {
