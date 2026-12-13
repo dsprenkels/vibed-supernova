@@ -65,6 +65,10 @@ data class ResultInfo(
     val testStage: String? = null,
     /** An interrupted lesson is waiting and you have a heart for it. */
     val canResume: Boolean = false,
+    /** Notes that earned a dot (besides the newly learned ones). */
+    val dotUp: List<NoteCard> = emptyList(),
+    /** Stages that earned a star: title and new star count. */
+    val newStars: List<Pair<String, Int>> = emptyList(),
 )
 
 private val ResultInfo.failed get() = outOfHearts || (kind == LessonKind.TEST_OUT && !testPassed)
@@ -145,12 +149,24 @@ fun ResultScreen(r: ResultInfo, onContinue: () -> Unit, onPractice: () -> Unit, 
                     Spacer(Modifier.height(10.dp))
                     Banner(Icon.TROPHY, "Daily goal reached", "That's your practice for today.", Nova.gold, appear(1.5f))
                 }
+                for ((title, n) in r.newStars) {
+                    Spacer(Modifier.height(10.dp))
+                    Banner(Icon.STAR, "${"★".repeat(n)} ${STAR_NAMES[n - 1]}: $title", "Every note there has ${listOf("two", "four", "five")[n - 1]} dots. This star stays.", Nova.gold, appear(1.6f))
+                }
                 if (r.learned.isNotEmpty()) {
                     Spacer(Modifier.height(18.dp))
                     Column(appear(1.7f), horizontalAlignment = Alignment.CenterHorizontally) {
                         SectionTitle("Newly learned")
                         Spacer(Modifier.height(8.dp))
                         NoteChips(r.learned, Nova.teal)
+                    }
+                }
+                if (r.dotUp.isNotEmpty()) {
+                    Spacer(Modifier.height(18.dp))
+                    Column(appear(1.75f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SectionTitle("One dot closer")
+                        Spacer(Modifier.height(8.dp))
+                        NoteChips(r.dotUp, Nova.violet)
                     }
                 }
                 if (r.missed.isNotEmpty()) {

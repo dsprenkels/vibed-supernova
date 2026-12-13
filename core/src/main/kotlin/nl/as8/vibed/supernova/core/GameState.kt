@@ -82,6 +82,8 @@ data class GameState(
     val unlockedUpTo: Int = 0,
     /** Counts every recorded lesson, finished or not, so each one can move a note's box once. */
     val sessionNo: Int = 0,
+    /** Most stars ever earned per stage. Stars are kept: a slipped note asks for a refresh instead. */
+    val bestStars: Map<String, Int> = emptyMap(),
 ) {
     fun mem(card: NoteCard) = memory[card.id] ?: NoteMemory()
     fun introduced(card: NoteCard) = memory.containsKey(card.id)
@@ -166,19 +168,63 @@ object Progress {
 
     fun isComplete(s: GameState, stage: Stage): Boolean = stars(s, stage) >= 1
 
-    /** 0 to 3 stars: 1 = all notes learned, 2 = well learned, 3 = mastered. Mix stages also need two lessons. */
-    fun stars(s: GameState, stage: Stage): Int {
+    /** Dots a note needs for each star: ●● = ★, ●●●● = ★★, ●●●●● = ★★★. */
+    val STAR_DOTS = intArrayOf(2, 4, 5)
+
+    /** The stars shown: the most ever earned, so a slip never takes one away. */
+    fun stars(s: GameState, stage: Stage): Int = maxOf(s.bestStars[stage.id] ?: 0, liveStars(s, stage))
+
+    /** The cards a stage's stars count: its new notes, or for a mix stage everything it mixes. */
+    fun cardsOf(stage: Stage): List<NoteCard> = stage.newNotes.ifEmpty { Curriculum.mixPool(stage) }
+
+    /** Remembers newly earned stars (see [GameState.bestStars]). */
+    fun withBestStars(s: GameState): GameState {
+        val best = s.bestStars.toMutableMap()
+        for (st in Curriculum.stages) {
+            val live = liveStars(s, st)
+            if (live > (best[st.id] ?: 0)) best[st.id] = live
+        }
+        return if (best == s.bestStars) s else s.copy(bestStars = best)
+    }
+
+    /** Dots shown for a note: 0 to 5 (a 6th box shows as a full row). */
+    fun dots(s: GameState, card: NoteCard): Int = minOf(s.mem(card).box, 5)
+
+    /** A note that once had more dots than its stage's stars need, and slipped below. */
+    fun needsRefresh(s: GameState, stage: Stage, card: NoteCard): Boolean {
+        val st = stars(s, stage)
+        return st >= 1 && s.introduced(card) && s.mem(card).box < STAR_DOTS[st - 1]
+    }
+
+    /** The next star and how close it is. [star] is 1 to 3, or 4 when all three are earned. */
+    data class NextStar(val star: Int, val ready: Int, val total: Int, val fraction: Double, val lessonsDone: Int, val lessonsNeeded: Int)
+
+    fun nextStar(s: GameState, stage: Stage): NextStar {
+        val cards = cardsOf(stage)
+        val star = stars(s, stage) + 1
+        val lessons = minOf(s.stageLessons[stage.id] ?: 0, 2)
+        val needLessons = if (stage.newNotes.isEmpty() && star == 1) 2 else 0
+        if (star > 3 || cards.isEmpty()) return NextStar(4, cards.size, cards.size, 1.0, lessons, needLessons)
+        val t = STAR_DOTS[star - 1]
+        val ready = cards.count { s.mem(it).box >= t }
+        // Every dot counts, so each good lesson moves the bar, not only a note crossing the line.
+        var frac = cards.sumOf { minOf(s.mem(it).box, t) }.toDouble() / (t * cards.size)
+        if (needLessons > 0) frac = (frac + lessons / 2.0) / 2
+        return NextStar(star, ready, cards.size, frac, lessons, needLessons)
+    }
+
+    /** A stage's cards, weakest first: fewest dots, then slowest. */
+    fun weakest(s: GameState, stage: Stage): List<NoteCard> =
+        cardsOf(stage).sortedWith(compareBy({ s.mem(it).box }, { -s.mem(it).avgMs }))
+
+    /** Stars from the notes as they are now: the weakest note decides. Mix stages also need two lessons. */
+    fun liveStars(s: GameState, stage: Stage): Int {
         if (stage.kind != StageKind.NOTES) return 0
         val notes = stage.newNotes.ifEmpty { Curriculum.mixPool(stage) }
         if (notes.isEmpty()) return 0
         if (stage.newNotes.isEmpty() && (s.stageLessons[stage.id] ?: 0) < 2) return 0
         val minBox = notes.minOf { s.mem(it).box }
-        return when {
-            minBox >= 5 -> 3
-            minBox >= 4 -> 2
-            minBox >= NoteMemory.LEARNED_BOX -> 1
-            else -> 0
-        }
+        return STAR_DOTS.count { minBox >= it }
     }
 
     /** 0.0 to 1.0, towards the first star. */

@@ -153,7 +153,7 @@ private fun NoteTile(card: NoteCard, on: Boolean, met: Boolean, modifier: Modifi
 }
 
 /** The short name under a tile: "F♯4", "G major", "G7 · play", "G7 · name", "V7 in C". */
-private fun tileLabel(card: NoteCard): String {
+internal fun tileLabel(card: NoteCard): String {
     val c = card.chord
     return when {
         c != null -> when (card.ask) {
@@ -167,7 +167,7 @@ private fun tileLabel(card: NoteCard): String {
 }
 
 /** A five-line staff with its clef and one whole note, fitted to positions -7..15 (three ledger lines each way). */
-private fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) {
+internal fun DrawScope.drawMiniStaff(card: NoteCard, color: Color, paper: Color) {
     val sp = minOf(size.height / 12.5f, size.width / 8f)
     val bottomY = size.height / 2f + 2 * sp // position 4, the middle of -7..15, sits in the centre
     val y = { pos: Int -> bottomY - pos * sp / 2f }

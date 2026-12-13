@@ -77,6 +77,8 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onTestOut: (Stage) -> Unit = {},
     onPracticeNotes: () -> Unit = {},
+    /** Opens the stage screen: every note with its dots. */
+    onDetails: (Stage) -> Unit = {},
     /** A top-bar explanation open from the start (for screenshots). */
     showStat: Stat? = null,
 ) {
@@ -98,7 +100,12 @@ fun HomeScreen(
                         i, stage, s,
                         selected = stage.id == current.id,
                         isFrontier = stage.id == frontier.id,
-                        onClick = { if (stage.kind == StageKind.NOTES) onSelect(stage) },
+                        // Tap a stage to pick it; tap it again for all its notes.
+                        onClick = {
+                            if (stage.kind == StageKind.NOTES) {
+                                if (stage.id == current.id && Progress.isUnlocked(s, stage)) onDetails(stage) else onSelect(stage)
+                            }
+                        },
                     )
                 }
                 item { Spacer(Modifier.height(24.dp)) }
@@ -106,7 +113,7 @@ fun HomeScreen(
             if (Progress.canTestOut(s, current)) {
                 TestOutPanel(current, onTestOut = { onTestOut(current) }, onBack = { onSelect(Progress.current(s)) })
             } else {
-                StagePanel(current, s, hearts, now, onStart = { onStart(current) }, onReview = onReview, onSpeed = onSpeed, onPracticeNotes = onPracticeNotes)
+                StagePanel(current, s, hearts, now, onStart = { onStart(current) }, onReview = onReview, onSpeed = onSpeed, onPracticeNotes = onPracticeNotes, onDetails = { onDetails(current) })
             }
         }
     }
@@ -239,8 +246,8 @@ private fun StageNode(i: Int, stage: Stage, unlocked: Boolean, stars: Int, selec
         if (selected) {
             // Glow ring around the stage you are on.
             Canvas(Modifier.fillMaxSize()) {
-                drawCircle(Brush.radialGradient(listOf(Nova.pink.copy(alpha = 0.55f), Color.Transparent)), radius = size.minDimension / 2 + 6.dp.toPx())
-                drawCircle(Color.White.copy(alpha = 0.9f), radius = NODE.toPx() / 2 + 6.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                // A soft glow, not a ring: a ring reads as progress.
+                drawCircle(Brush.radialGradient(listOf(Nova.pink.copy(alpha = 0.6f), Color.Transparent)), radius = size.minDimension / 2 + 8.dp.toPx())
             }
         }
         Box(
@@ -256,8 +263,7 @@ private fun StageNode(i: Int, stage: Stage, unlocked: Boolean, stars: Int, selec
                 when {
                     soon -> Text("SOON", color = Nova.textDim, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp)
                     !unlocked -> GameIcon(Icon.LOCK, size = 30.dp, tint = Nova.textDim.copy(alpha = 0.7f))
-                    stars >= 1 -> GameIcon(Icon.STAR, size = 38.dp, tint = Color.White)
-                    else -> Text("${i + 1}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 28.sp)
+                    else -> Text("${i + 1}", color = if (stars >= 1) Nova.spaceDeep else Color.White, fontWeight = FontWeight.Black, fontSize = 28.sp)
                 }
             }
         }
@@ -273,7 +279,7 @@ private fun StageNode(i: Int, stage: Stage, unlocked: Boolean, stars: Int, selec
 @Composable
 private fun StarRow(stars: Int, unlocked: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (k in 1..3) GameIcon(Icon.STAR, size = 16.dp, tint = if (k <= stars) Nova.gold else Nova.outline.copy(alpha = if (unlocked) 1f else 0.5f))
+        for (k in 1..3) GameIcon(Icon.STAR, size = 18.dp, tint = if (k <= stars) Nova.gold else Nova.outline.copy(alpha = if (unlocked) 1f else 0.5f))
     }
 }
 
@@ -309,8 +315,7 @@ private fun TestOutPanel(stage: Stage, onTestOut: () -> Unit, onBack: () -> Unit
 }
 
 @Composable
-private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onStart: () -> Unit, onReview: () -> Unit, onSpeed: () -> Unit, onPracticeNotes: () -> Unit) {
-    val frac = Progress.fraction(s, stage)
+private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onStart: () -> Unit, onReview: () -> Unit, onSpeed: () -> Unit, onPracticeNotes: () -> Unit, onDetails: () -> Unit) {
     Column(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
@@ -326,9 +331,8 @@ private fun StagePanel(stage: Stage, s: GameState, hearts: Int, now: Long, onSta
             StarRow(Progress.stars(s, stage), true)
         }
         Spacer(Modifier.height(8.dp))
-        GameProgress(frac.toFloat(), Modifier.fillMaxWidth(), height = 12.dp,
-            brush = Brush.horizontalGradient(listOf(Nova.pink, Nova.orange)))
-        Spacer(Modifier.height(14.dp))
+        NextStarCard(stage, s, onDetails)
+        Spacer(Modifier.height(12.dp))
         val resume = s.resume?.takeIf { it.stageId == stage.id }
         if (hearts > 0) {
             ChunkyButton(

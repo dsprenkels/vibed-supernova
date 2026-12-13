@@ -21,6 +21,7 @@ object Codec {
         kv("unlockedUpTo", s.unlockedUpTo); kv("sessionNo", s.sessionNo)
         s.resume?.let { r -> kv("resume", r.stageId + ";" + r.done + ";" + r.questions.joinToString("|") { it.id }) }
         for ((id, n) in s.stageLessons) kv("stage", "$id,$n")
+        for ((id, n) in s.bestStars) kv("stars", "$id,$n")
         for ((id, m) in s.memory) kv("note", "$id,${m.box},${m.dueAt},${m.seen},${m.correct},${m.avgMs},${m.lastLesson}")
     }
 
@@ -28,6 +29,7 @@ object Codec {
         if (text.isNullOrBlank()) return GameState()
         val single = mutableMapOf<String, String>()
         val stages = mutableMapOf<String, Int>()
+        val stars = mutableMapOf<String, Int>()
         val memory = mutableMapOf<String, NoteMemory>()
         for (line in text.lineSequence()) {
             val i = line.indexOf('=')
@@ -37,6 +39,7 @@ object Codec {
             try {
                 when (k) {
                     "stage" -> v.split(",").let { stages[it[0]] = it[1].toInt() }
+                    "stars" -> v.split(",").let { stars[it[0]] = it[1].toInt() }
                     "note" -> v.split(",").let {
                         NoteCard.parse(it[0]) // validate
                         memory[it[0]] = NoteMemory(it[1].toInt(), it[2].toLong(), it[3].toInt(), it[4].toInt(), it[5].toInt(), it[6].toInt())
@@ -74,6 +77,7 @@ object Codec {
                     ResumeLesson(id, qs.split("|").filter { it.isNotEmpty() }.map { NoteCard.parse(it) }, done.toInt())
                 }.getOrNull()
             },
+            bestStars = stars,
             unlockedUpTo = int("unlockedUpTo", 0), sessionNo = int("sessionNo", int("lessonsDone", 0)),
             practiceNotes = single["practiceNotes"]?.let { v -> v.split("|").filter { it.isNotEmpty() }.toSet() }
                 // Older versions saved only a clef.

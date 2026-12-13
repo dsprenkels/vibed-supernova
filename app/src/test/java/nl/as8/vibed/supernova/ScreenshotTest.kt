@@ -21,6 +21,7 @@ import nl.as8.vibed.supernova.ui.LessonView
 import nl.as8.vibed.supernova.ui.ReEnableReminderDialog
 import nl.as8.vibed.supernova.ui.ResultInfo
 import nl.as8.vibed.supernova.ui.ResultScreen
+import nl.as8.vibed.supernova.ui.StageScreen
 import nl.as8.vibed.supernova.ui.SettingsScreen
 import nl.as8.vibed.supernova.ui.SupernovaTheme
 import nl.as8.vibed.supernova.ui.HomeScreen
@@ -115,6 +116,37 @@ class ScreenshotTest {
         learned = listOf(NoteCard.bass("E3"), NoteCard.bass("G3")), speedScore = 0, speedBest = 31, newBest = false,
         stageCompleted = null, missed = listOf(NoteCard.bass("D3")),
     )
+
+    /** Like the learner's own map: Treble staff done (one note slipped), Bass staff on its way. */
+    private val amber: GameState = run {
+        val mem = mutableMapOf<String, NoteMemory>()
+        for (st in Curriculum.stages.take(2)) for (c in st.newNotes) mem[c.id] = NoteMemory(box = 4, avgMs = 1500)
+        val treble = Curriculum.stage("treble").newNotes
+        val boxes = listOf(4, 3, 4, 2, 4, 5, 3, 1)
+        treble.forEachIndexed { k, c -> mem[c.id] = NoteMemory(box = boxes[k], avgMs = 1900) }
+        val bass = Curriculum.stage("bass").newNotes
+        listOf(3, 2, 2, 1, 2, 2).forEachIndexed { k, b -> mem[bass[k].id] = NoteMemory(box = b, avgMs = 2600) }
+        GameState(
+            memory = mem, xp = 2462, dailyXp = 30, dailyXpDay = today, streak = 2, lastPracticeDay = today, hearts = 4, heartsAt = now,
+            lessonsDone = 30, selectedStage = "bass", unlockedUpTo = 3,
+            bestStars = mapOf("clefs" to 2, "cs" to 2, "treble" to 1),
+        )
+    }
+
+    @Test fun homeNextStar() = shoot("56-home-next-star") { HomeScreen(amber, now, today, {}, {}, {}, {}, {}) }
+
+    @Test fun stageTreble() = shoot("57-stage-treble") { StageScreen(Curriculum.stage("treble"), amber, {}, {}, {}) }
+
+    @Test fun stageBass() = shoot("58-stage-bass") { StageScreen(Curriculum.stage("bass"), amber, {}, {}, {}) }
+
+    @Test fun stageMix() = shoot("59-stage-mix") {
+        StageScreen(Curriculum.stage("mix1"), amber.copy(stageLessons = mapOf("mix1" to 1)), {}, {}, {})
+    }
+
+    @Test fun resultDots() = shoot("60-result-dots") {
+        val t = Curriculum.stage("treble").newNotes
+        ResultScreen(result.copy(learned = listOf(t[3]), dotUp = listOf(t[1], t[6]), newStars = listOf("Treble staff" to 2)), {}, {}, animate = false)
+    }
 
     @Test fun resultDone() = shoot("12-result") { ResultScreen(result, {}, {}) }
 

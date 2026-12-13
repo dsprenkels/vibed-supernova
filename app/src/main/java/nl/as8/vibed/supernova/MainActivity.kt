@@ -38,6 +38,7 @@ import nl.as8.vibed.supernova.ui.ReEnableReminderDialog
 import nl.as8.vibed.supernova.ui.ResultInfo
 import nl.as8.vibed.supernova.ui.ResultScreen
 import nl.as8.vibed.supernova.ui.SettingsScreen
+import nl.as8.vibed.supernova.ui.StageScreen
 import nl.as8.vibed.supernova.ui.SupernovaTheme
 import java.time.LocalDate
 
@@ -45,6 +46,7 @@ sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
     data object Notes : Screen
+    data class StageInfo(val stageId: String) : Screen
     data class Lesson(val plan: LessonPlan, val hearts: Int) : Screen
     data class Result(val info: ResultInfo) : Screen
 }
@@ -141,6 +143,8 @@ class MainActivity : ComponentActivity() {
                     levelUp = o.levelUp,
                     level = o.state.level,
                     learned = o.newlyLearned,
+                    dotUp = o.dotUp,
+                    newStars = o.newStars.map { (st, n) -> st.title to n },
                     speedScore = right.size,
                     speedBest = o.state.speedBest,
                     newBest = o.newBest,
@@ -164,6 +168,7 @@ class MainActivity : ComponentActivity() {
                     onTestOut = { start(LessonKind.TEST_OUT, it) },
                     onPracticeNotes = { screen = Screen.Notes },
                     onSettings = { screen = Screen.Settings },
+                    onDetails = { screen = Screen.StageInfo(it.id) },
                 )
                 if (Reminders.shouldAskToReEnable(state.reminder)) {
                     ReEnableReminderDialog(onYes = { setReminder(true) }, onNo = { setReminder(false) })
@@ -184,6 +189,15 @@ class MainActivity : ComponentActivity() {
                             ReminderWorker.schedule(this)
                         }, state.reminder.hour, state.reminder.minute, true).show()
                     },
+                )
+            }
+            is Screen.StageInfo -> {
+                BackHandler { screen = Screen.Home }
+                val st = nl.as8.vibed.supernova.core.Curriculum.stage(sc.stageId)
+                StageScreen(
+                    st, state, onBack = { screen = Screen.Home },
+                    onStart = { Planner.resumePlan(state)?.takeIf { it.stageId == st.id }?.let { resume(it) } ?: start(LessonKind.LESSON, st) },
+                    onPractise = { start(LessonKind.REVIEW, st) },
                 )
             }
             Screen.Notes -> {

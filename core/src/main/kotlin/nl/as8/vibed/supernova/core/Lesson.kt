@@ -72,7 +72,7 @@ object Planner {
     fun plan(s: GameState, kind: LessonKind, stage: Stage?, now: Long, rnd: Random = Random.Default): LessonPlan =
         when (kind) {
             LessonKind.LESSON -> planStage(s, stage ?: Progress.current(s), now, rnd)
-            LessonKind.REVIEW -> planReview(s, now, rnd)
+            LessonKind.REVIEW -> if (stage != null) planStageReview(s, stage, now, rnd) else planReview(s, now, rnd)
             LessonKind.SPEED -> planSpeed(s, now, rnd)
             LessonKind.TEST_OUT -> planTestOut(s, requireNotNull(stage), rnd)
         }
@@ -136,6 +136,14 @@ object Planner {
         val due = pool.filter { s.mem(it).dueAt <= now }.sortedByDescending { need(s, it, now) }
         val picked = (due.take(REVIEW_SIZE / 2) + weighted(s, pool, REVIEW_SIZE, now, rnd)).take(REVIEW_SIZE)
         return LessonPlan(LessonKind.REVIEW, null, emptyList(), arrange(picked, emptyList(), rnd))
+    }
+
+    /** Practice for one stage: its notes you've met, the weakest most often. */
+    private fun planStageReview(s: GameState, stage: Stage, now: Long, rnd: Random): LessonPlan {
+        val pool = Progress.cardsOf(stage).filter { s.introduced(it) }.ifEmpty { return planReview(s, now, rnd) }
+        val weak = Progress.weakest(s, stage).filter { it in pool }.take(3)
+        val picked = (weak + weighted(s, pool, REVIEW_SIZE, now, rnd)).take(REVIEW_SIZE)
+        return LessonPlan(LessonKind.REVIEW, stage.id, emptyList(), arrange(picked, emptyList(), rnd))
     }
 
     private fun planSpeed(s: GameState, now: Long, rnd: Random): LessonPlan {
@@ -282,6 +290,10 @@ data class LessonOutcome(
     val newlyLearned: List<NoteCard>,
     val newBest: Boolean,
     val stageCompleted: Boolean,
+    /** Cards that earned a dot in this lesson (besides those newly learned). */
+    val dotUp: List<NoteCard> = emptyList(),
+    /** Stages that earned a star in this lesson, with their new star count. */
+    val newStars: List<Pair<Stage, Int>> = emptyList(),
 )
 
 /** Correct answers a speed round needs before it counts for the streak. */
@@ -366,7 +378,7 @@ object Scoring {
                 bestStreak = maxOf(s0.bestStreak, streak),
                 lastPracticeDay = today,
                 lessonsDone = lessonsDone,
-                stageLessons = if (stage != null) s0.stageLessons + (stage.id to (s0.stageLessons[stage.id] ?: 0) + 1) else s0.stageLessons,
+                stageLessons = if (stage != null && session.plan.kind != LessonKind.REVIEW) s0.stageLessons + (stage.id to (s0.stageLessons[stage.id] ?: 0) + 1) else s0.stageLessons,
                 reminder = Reminders.onPractised(s0.reminder),
             )
         }
@@ -388,7 +400,7 @@ object Scoring {
                 else -> s
             }
         }
-        s = Progress.withUnlocks(s.copy(sessionNo = lessonNo))
+        s = Progress.withUnlocks(Progress.withBestStars(s.copy(sessionNo = lessonNo)))
         val speedScore = if (session.plan.kind == LessonKind.SPEED) session.answers.count { it.correct } else 0
         val newBest = session.plan.kind == LessonKind.SPEED && speedScore > s0.speedBest
         if (newBest) s = s.copy(speedBest = speedScore)
@@ -402,6 +414,11 @@ object Scoring {
             newlyLearned = learnedNow,
             newBest = newBest,
             stageCompleted = stage != null && session.plan.kind == LessonKind.LESSON && !completedBefore && Progress.isComplete(s, stage),
+            dotUp = session.answers.map { it.card }.distinct().filter { it !in learnedNow && s.mem(it).box > s0.mem(it).box },
+            newStars = Curriculum.stages.mapNotNull { st ->
+                val n = Progress.stars(s, st)
+                if (n > Progress.stars(s0, st)) st to n else null
+            },
         )
     }
 }
