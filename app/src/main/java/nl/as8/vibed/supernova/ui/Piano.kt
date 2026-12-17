@@ -1,7 +1,8 @@
 package nl.as8.vibed.supernova.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,16 +99,25 @@ fun Piano(
             .fillMaxHeight()
             .pointerInput(low, high, enabled, blackKeys) {
                 val layout = KeyLayout(low, count, size.width.toFloat() / count, size.height.toFloat(), blackKeys)
-                detectTapGestures(
-                    onPress = { o ->
-                        if (enabled) {
-                            pressed = layout.hit(o)
-                            tryAwaitRelease()
+                // The key under the finger lights up and follows it when you slide; the key
+                // where you lift your finger is the one that counts.
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    if (!enabled) return@awaitEachGesture
+                    pressed = layout.hit(down.position)
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            val key = layout.hit(change.position)
                             pressed = null
+                            key?.let(onKey)
+                            break
                         }
-                    },
-                    onTap = { o -> if (enabled) layout.hit(o)?.let(onKey) },
-                )
+                        pressed = layout.hit(change.position)
+                        change.consume()
+                    }
+                    pressed = null
+                }
             },
     ) {
         val layout = KeyLayout(low, count, size.width / count, size.height)
