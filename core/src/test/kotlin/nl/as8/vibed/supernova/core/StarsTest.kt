@@ -40,4 +40,8 @@ class StarsTest {
         assertEquals(2, n.lessonsNeeded)
         assertEquals(1, n.lessonsDone)
     }
+
+    @Test fun aMistakeDropsOneStarLevel() {
+        assertEquals(listOf(0, 1, 1, 2, 2, 4, 5), (0..6).map { NoteMemory.afterMistake(it) })
+    }
 }

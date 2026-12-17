@@ -7,7 +7,7 @@ const val DAY = 24 * HOUR
 /**
  * What the app remembers about one note card (spaced repetition, Leitner style).
  * [box] goes up by one for each lesson in which the first answer was right and quick,
- * and drops back after a mistake. Higher boxes come back less often.
+ * and drops back one star level after a mistake (see [afterMistake]). Higher boxes come back less often.
  */
 data class NoteMemory(
     val box: Int = 0,
@@ -24,6 +24,17 @@ data class NoteMemory(
         const val MAX_BOX = 6
         /** From this box on a note counts as learned: right and quick in two separate lessons. */
         const val LEARNED_BOX = 2
+
+        /**
+         * A mistake drops a note one star level, not to the start (Amber's choice): from
+         * ●●●●● to ●●●●, from ●●●● or ●●● to ●●, from ●● to ●. A sixth box drops to five.
+         */
+        fun afterMistake(box: Int): Int = when {
+            box >= 6 -> 5
+            box >= 5 -> 4
+            box >= 3 -> 2
+            else -> minOf(box, 1)
+        }
         /** Days until the next review after reaching a box. */
         val INTERVAL_DAYS = intArrayOf(0, 0, 1, 3, 7, 16, 35)
         /** A right answer only counts as fluent (and moves the box up) under this time. */

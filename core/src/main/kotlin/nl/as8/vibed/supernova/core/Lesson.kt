@@ -345,7 +345,7 @@ object Scoring {
                 // Handled as a whole by passTestOut; a failed test changes nothing.
             } else if (session.plan.kind != LessonKind.SPEED) {
                 if (!a.correct) {
-                    n = n.copy(box = minOf(n.box, 1), dueAt = now, lastLesson = lessonNo)
+                    n = n.copy(box = NoteMemory.afterMistake(n.box), dueAt = now, lastLesson = lessonNo)
                 } else if (a.firstTry && n.lastLesson != lessonNo && a.ms <= NoteMemory.fluentMs(m.box)) {
                     val box = minOf(n.box + 1, NoteMemory.MAX_BOX)
                     n = n.copy(box = box, dueAt = now + NoteMemory.INTERVAL_DAYS[box] * DAY, lastLesson = lessonNo)

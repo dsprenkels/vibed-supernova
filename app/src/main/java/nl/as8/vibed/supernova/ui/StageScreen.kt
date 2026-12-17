@@ -99,7 +99,7 @@ fun StageScreen(stage: Stage, s: GameState, onBack: () -> Unit, onPractise: () -
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "Right the first time and quick (under 4 s, later 3 s and 2 s): +1 dot, once per lesson. " +
-                        "A mistake: back to 1 dot. Stars you earn stay." + if (next.lessonsNeeded > 0) " A mix stage also needs 2 lessons." else "",
+                        "A mistake: back one star level (●●●● to ●●). Stars you earn stay." + if (next.lessonsNeeded > 0) " A mix stage also needs 2 lessons." else "",
                     color = Nova.textDim, fontSize = 14.sp, lineHeight = 19.sp,
                 )
                 Spacer(Modifier.height(14.dp))
